@@ -1,56 +1,39 @@
 # STATUS — Tool check share FB
 
 ## 1. Trạng thái các Phase
-- Phase 0 — Chạy thử bookmarklet trên Facebook thật: **Đang làm — code xong, CHƯA PASS AC.** Trên trang FB giả lập: 15 biến thể + ca biên đạt (2.000 share → 1.998/1.998, 150 s); QA vòng 2 FAIL 1 lỗi [TRONG AC] (≥2 lượt mà quá nửa không có link), đã sửa, chờ QA vòng 3. Chưa chạy trên Facebook thật ⇒ AC1/AC2/AC3/AC6 chưa có số liệu; **chưa kết luận giữ A hay chuyển B**.
-- Phase 1 — Trang điểm danh: **Đã xong** (QA PASS AC 2 lượt; Cốc Cốc chưa kiểm vì máy chưa cài).
-- Phase 2 — Nút "Quét share" hoàn chỉnh: Chưa làm.
-- Phase 3 — Phát hành cho team: Chưa làm.
-- Phase 4 — Check tag bạn bè: Chưa làm (đợt sau).
+- Phase 0 — Thử nghiệm nhận diện người share: **Đã xong phần code + test giả lập** (15 biến thể + ca 2.000 share); kiểm trên FB thật gộp vào Phase 3.
+- Phase 1 — Trang điểm danh: **Đã xong** (QA PASS AC; nợ dòng `# Quét lúc…` bị Excel/Sheets bọc ngoặc đã trả ở Phase 3).
+- Phase 2 — Nút quét share: **Đã gộp vào Phase 3** (chủ dự án chốt hướng B — extension).
+- Phase 3 — Extension + nút Check + phát hành GitHub Pages: **Code & QA tự động đã PASS AC** (Chrome, Edge, GitHub Pages live); **chờ chủ tool & người mới chạy nghiệm thu FB thật** để bổ sung số liệu AC1/AC2/AC4/AC7.
+- Phase 4 — Check tag bạn bè: **Chưa làm** (đợt sau).
 
 ## 2. Stack & Lệnh chạy
-- HTML/CSS/JS thuần, không thư viện, không build, không server, không npm install.
-- Chạy: mở thẳng `index.html` (file://) bằng Chrome / Edge / Cốc Cốc.
-- Test logic + AC1: `node --test tests/core.test.js tests/ac1.test.js` (Node >= 22; `node --test tests/` lỗi trên Node 24).
-- Test trình duyệt thật (CDP, headless, hồ sơ tạm): `node tests/e2e-trinh-duyet.js`; đường dẫn khác thì đặt CHROME_PATH / EDGE_PATH / COCCOC_PATH, chụp màn hình thì đặt SHOT_DIR.
-- Tạo lại dữ liệu AC1: `node tests/tao-du-lieu-ac1.js` (ra `tests/data/`; đáp án 420/950).
-- Phase 0 (Node >= 18 chỉ để build/test): sửa `bookmarklet/quet-share.js` xong chạy `node bookmarklet/build.mjs` (kiểm: `--check`); test `node --test "bookmarklet/test/*.test.mjs"` (11 test); FB giả lập `node bookmarklet/test/serve.mjs` → `http://127.0.0.1:5179/test/mock-facebook.html?variant=…` (đáp án: `__MOCK__.compare()`).
+- HTML/CSS/JS thuần + Chrome Extension Manifest V3; không thư viện ngoài, không npm install, không server/analytics.
+- Link cố định (GitHub Pages, nhánh `gh-pages`): `https://yazfboy.github.io/Tool-check-Share-FB/` (hướng dẫn cài: `/huong-dan-cai-dat.html`, gói tải: `/extension/quet-share-extension.zip`).
+- Chạy local: mở qua HTTP server nội bộ `http://localhost` / `http://127.0.0.1` (để nối extension), hoặc mở `index.html` qua `file://` (chế độ dán tay).
+- Đóng gói / kiểm gói zip extension: `node extension/pack.mjs` (kiểm khớp nguồn: `node extension/pack.mjs --check`).
+- Unit test (Node >= 22): `node --test tests/core.test.js tests/ac1.test.js tests/extension.test.js` (47 test); Phase 0: `node --test "bookmarklet/test/*.test.mjs"` (11 test).
+- E2E trình duyệt thật (CDP headless trên Chrome/Edge/Cốc Cốc): hồi quy Phase 1 `node tests/e2e-trinh-duyet.js`; nạp extension MV3 thật Phase 3 `node tests/e2e-extension.js`.
+- Sinh dữ liệu AC1: `node tests/tao-du-lieu-ac1.js`; server FB giả lập: `node bookmarklet/test/serve.mjs`; build bookmarklet: `node bookmarklet/build.mjs`.
 
 ## 3. Bản đồ file/thư mục chính
-- `PLAN.md` — kế hoạch (mục 2: quy tắc khớp hội viên).
-- `collector.js` — script quét bản nháp (tham khảo, chưa chạy trên FB thật).
-- `index.html` — trang điểm danh (CSP chặn mạng; nạp core.js → sample-data.js → app.js).
-- `js/core.js` — `DiemDanhCore` (UMD, chạy cả trình duyệt lẫn Node): chuẩn hoá link, đọc bảng dán, `parseMembers`, `parseShares`, `compare`, `toTSV`.
-- `js/app.js` — giao diện: nhập/dán, lưu localStorage, hiện kết quả 5 nhóm, copy.
-- `js/sample-data.js` — dữ liệu mẫu demo (`window.DIEM_DANH_MAU`, đáp án 9/14).
-- `css/diem-danh.css` — giao diện "sổ điểm danh".
-- `docs/dinh-dang-du-lieu-share.md` — định dạng dữ liệu người share đã chốt cho Phase 2.
-- `tests/` — test logic, AC1, e2e trình duyệt, bộ sinh dữ liệu.
-- `bookmarklet/quet-share.js` — nút quét (nguồn = bản dán Console); `build.mjs` → `quet-share.bookmarklet.txt` + nhúng vào `cai-dat.html` (trang cài nút + phiếu kết quả); `HUONG-DAN.md` — 5 bước cho chủ tool.
-- `bookmarklet/test/` — unit test, `serve.mjs` + `mock-facebook.*` (FB giả lập có CSP + Trusted Types, nhiều biến thể).
+- `PLAN.md`, `STATUS.md` — kế hoạch v2 (hướng B) và ảnh chụp trạng thái toàn dự án.
+- `index.html`, `css/diem-danh.css`, `js/core.js`, `js/app.js`, `js/sample-data.js` — web điểm danh (ô hội viên, ô link bài + Check/Huỷ, phát hiện extension, 7 báo lỗi tiếng Việt, 5 nhóm kết quả, xuất TSV).
+- `huong-dan-cai-dat.html`, `css/huong-dan.css`, `js/huong-dan.js` — trang hướng dẫn cài extension có hình minh hoạ SVG cho Chrome, Edge, Cốc Cốc.
+- `extension/` — tiện ích MV3 (`manifest.json`, `background.js`, `bridge.js`, `fb-scan.js`, `icons/`, `pack.mjs`, `quet-share-extension.zip`).
+- `docs/` — `dinh-dang-du-lieu-share.md` (chuẩn TSV người share), `huong-dan-nghiem-thu-fb-that.md` (quy trình & phiếu nghiệm thu FB thật).
+- `tests/` — unit test (`core.test.js`, `ac1.test.js`, `extension.test.js`), E2E CDP (`e2e-trinh-duyet.js`, `e2e-extension.js`), bộ dữ liệu `tests/data/`.
+- `bookmarklet/` — mã nhận diện Phase 0 (`quet-share.js`, `build.mjs`, `cai-dat.html`) và trang FB giả lập `bookmarklet/test/`; `collector.js` bản nháp cũ.
 
 ## 4. Thư viện & Quyết định kỹ thuật quan trọng
-- Không thư viện ngoài. Script dạng `<script>` thường (không module) để chạy được trên file://.
-- Riêng tư: CSP `default-src 'none'; connect-src 'none'; img-src data:`…; không analytics; không đưa dữ liệu vào URL (nếu cần thì chỉ sau `#`).
-- Lưu: chỉ danh sách hội viên, localStorage key `diem-danh-share:hoi-vien:v1`. Danh sách người share không lưu.
-- Khoá người: `id:<số>` hoặc `u:<username thường>`. Gộp m./web./touch./fb.com, bỏ tham số, `/about`…, `/people/x/ID`, `/groups/x/user/ID`.
-- Link lỗi (không tính Y): share/, bài viết, ảnh, video, story, nhóm, page, link chuyển hướng, không phải FB, không có link; dòng trùng link vào nhóm lỗi "Trùng link với dòng N".
-- X = chỉ khớp link (chủ dự án chốt). Khớp theo tên hiện riêng "+K cần kiểm tra": tên bỏ dấu, không phân biệt hoa thường, đúng 1 hội viên ↔ 1 người share còn lại, khác loại khoá (id vs username).
-- Định dạng dữ liệu người share (chốt): TSV UTF-8 `Tên<TAB>Link`; dòng thông tin quét = một ô bắt đầu bằng `#`, các mục cách nhau `|`: `Quét lúc …`, `N người`, `cách lấy: …`, `Facebook báo: <chuỗi>` (mới), link bài viết. Tên `(không rõ tên)` = không có tên. Chi tiết: `docs/dinh-dang-du-lieu-share.md`.
-- Phase 2 đưa dữ liệu vào: gán `#shares.value` rồi phát sự kiện `input` (dùng chung bộ đọc `parseShares`).
-- Dán bảng có hyperlink: đọc HTML clipboard bằng DOMParser (không tải gì), lấy href Facebook trong ô.
-- Văn bản dán > 20.000 ký tự dùng `setRangeText` (execCommand quá chậm).
-- Xuất TSV: ô bắt đầu bằng `= + - @` thêm `'`; Tab/xuống dòng trong ô đổi thành dấu cách.
-- Bookmarklet: code tự chứa trong URL `javascript:` (không tải script ngoài); chỉ DOM API + style CSSOM trong Shadow DOM (không innerHTML/eval/<style>); chỉ cuộn, không bấm, không gửi mạng (có test tĩnh chặn).
-- Nhận người share: 2 cách đối chiếu — "list" (nhóm anh em cùng khuôn có avatar) và "article" (role=article ngoài cùng, bỏ bình luận); người share = link gắn với avatar đầu tiên của lượt share, không có thì ghi "không lấy được link". Loại tác giả bài gốc nếu xác định được.
-- Cuộn nhảy cuối danh sách, chờ ngẫu nhiên 1–2,2 s; tự chuyển cuộn từng đoạn nếu FB gỡ phần tử; tạm dừng khi tab ẩn; dừng khi 5 vòng không có gì mới.
-- "Copy danh sách" theo đúng định dạng Phase 1 (có test đọc bằng `parseShares`).
+- Không thư viện ngoài; CSP chặt `default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'`; chỉ lưu danh sách hội viên vào `localStorage` (`diem-danh-share:hoi-vien:v1`).
+- Quyền extension tối thiểu: `permissions: ["scripting"]`, `host_permissions` chỉ `https://*.facebook.com/*`, `https://yazfboy.github.io/Tool-check-Share-FB/*`, `http://localhost/*`, `http://127.0.0.1/*` (không `tabs`, `cookies`, `file:///*`, `externally_connectable`).
+- Giao tiếp Web ↔ Extension: `bridge.js` (top-frame, kiểm đường dẫn + `meta[name="diem-danh-app"]`) nối `window.postMessage` với `background.js`; `background.js` kiểm tra kép `sender.url`, tự nhúng `bridge.js` khi mới cài (`onInstalled`), mở cửa sổ popup FB, chỉ tiêm `fb-scan.js` vào tab vừa mở và tự đóng tab khi xong/lỗi/huỷ.
+- Quét & nhận diện (`fb-scan.js`): không `innerHTML`/`eval`/mạng/cookie; kiểm đăng nhập & khả dụng, chỉ bấm nút số `… lượt chia sẻ` để mở khung; đối chiếu `list` + `article` theo avatar đầu tiên, trích ID từ `/Slug-<id>`, loại tác giả gốc/comment/mention, tự chuyển `step` khi danh sách ảo hoá, trễ cuộn ngẫu nhiên 1–2,2s.
+- Đối chiếu & xuất (`js/core.js`): khoá `id:<số>` / `u:<username>`; `X` = chỉ khớp link, khớp tên 1-1 khác loại khoá tách riêng `+K cần kiểm tra`; dòng `# Quét lúc…` đọc từ ô đã gỡ ngoặc của `parseTable`; kết quả quét gán vào `#shares.value` rồi phát sự kiện `input`; xuất TSV escape `= + - @` bằng `'`.
 
 ## 5. Mock tạm / Nợ kỹ thuật / Điểm lệch PLAN.md
-- Mock: danh sách người share đang dán tay (Phase 2 thay bằng nút "Quét share").
-- `collector.js` chưa xuất mục `Facebook báo: …` (mới có trong dữ liệu mẫu và bộ AC1).
-- AC7 Cốc Cốc chưa kiểm (máy dev và máy QA không cài); AC5 dán vào Excel/Sheets mới kiểm qua nội dung clipboard.
-- Nợ [NGOÀI AC]: dòng `# Quét lúc…` bị Excel/Sheets bọc ngoặc kép (có `"` hoặc Alt+Enter) → mất thời điểm quét, `Facebook báo` dính dấu `"`. X/Y không sai. Chỗ sửa: `parseShares` lấy dòng thô thay vì ô đã gỡ ngoặc.
-- Phase 0 — mock: cấu trúc khung "lượt chia sẻ" của FB thật CHƯA xác minh; mọi kiểm thử trên trang giả lập. Việc còn lại: QA vòng 3 + chủ tool chạy FB thật theo `bookmarklet/HUONG-DAN.md`, gửi phiếu kết quả (Chrome, Edge/Cốc Cốc nếu có) → ghi AC1/AC2/AC3/AC6 + kết luận A/B vào đây.
-- Phase 0 nợ [NGOÀI AC] (chủ dự án chọn hoãn): (1) không loại được tác giả tự share / không đọc "Facebook báo" khi số share cuộn khuất hoặc có ≥2 bài trong màn hình; (2) tên bắt đầu bằng `#` mất dòng khi dán sang Phase 1, `=` thành công thức trong Excel; (3) Phase 0 nhận username có `-`/`_`/2 ký tự nhưng Phase 1 loại `not-profile`.
-- `collector.js` đã được `bookmarklet/quet-share.js` thay thế; chưa xoá (chờ chủ dự án).
-- Nợ [NGOÀI AC]: dán ô tên gắn hyperlink ngoài Facebook (vd zalo.me) → báo "Không có link" thay vì "Không phải link Facebook" kèm link. Vẫn không tính Y. Chỗ sửa: `cellText` trong `js/app.js` chỉ lấy href Facebook.
+- Nghiệm thu trên Facebook thật (chờ chủ tool chạy theo `docs/huong-dan-nghiem-thu-fb-that.md`): AC1/AC2 trên bài thật, AC4 người mới tự cài + Cốc Cốc (máy dev/QA chưa cài Cốc Cốc), AC7 bài nhiều share nhất (số người tool thấy / số lượt share FB báo / thời gian quét: *chờ điền*).
+- Điểm lệch `PLAN.md` đã chốt với chủ dự án: bấm `Huỷ` đóng tab FB và đưa web về trạng thái chờ, bỏ phần quét dở (theo AC3 thay vì giữ phần đã quét ở `PLAN.md` dòng 55).
+- Nợ `[NGOÀI AC]` Phase 3: (1) lượt share ẩn danh dùng icon `<svg>` nhỏ 24–27px (không link, không `<image>`/`<circle>`) bị xếp sau avatar ≥28px của bài đính kèm trong `firstAvatarImage`; (2) biến thể khung chia sẻ có nút *"Xem thêm"* (`seemore`) không tự bấm (đúng quy tắc an toàn) nhưng chưa hiện cảnh báo riêng trên web.
+- Nợ `[NGOÀI AC]` Phase 0/1 giữ nguyên: (1) dán bảng có ô tên gắn hyperlink ngoài FB xen dòng FB báo *"Không có link"* thay vì *"Không phải link Facebook"* (vẫn loại khỏi `Y`); (2) lệch tập ký tự username (`-`/`_`/2 ký tự) giữa bộ quét và `core.js`; (3) `collector.js` chưa xoá (chờ chủ dự án).

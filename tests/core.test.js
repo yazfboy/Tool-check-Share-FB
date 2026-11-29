@@ -207,6 +207,27 @@ test('ô nhiều dòng (Alt+Enter) có dòng phụ bắt đầu bằng # vẫn g
   assert.equal(s.meta, null);
 });
 
+test('dòng "# Quét lúc…" bị Excel/Sheets bọc ngoặc kép (có dấu " hoặc Alt+Enter) vẫn đọc đủ thời điểm và Facebook báo', () => {
+  const quoted = core.parseShares([
+    '"# Quét lúc 09:15:00 29/11/2026 | 2 người | Facebook báo: ""23"" lượt chia sẻ | https://www.facebook.com/a/posts/1"\t',
+    'Nguyễn Văn An\thttps://www.facebook.com/an.nguyen',
+  ].join('\n'));
+  assert.equal(quoted.meta.scanTime, '09:15:00 29/11/2026');
+  assert.equal(quoted.meta.fbCount, '"23" lượt chia sẻ');
+  assert.equal(quoted.meta.postUrl, 'https://www.facebook.com/a/posts/1');
+  assert.equal(quoted.ignored.length, 0);
+  assert.deepEqual(quoted.sharers.map((x) => [x.line, x.key]), [[2, 'u:an.nguyen']]);
+
+  const multiline = core.parseShares([
+    '"# Quét lúc 09:15:00\n29/11/2026 | 1 người |\nFacebook báo: 23 lượt chia sẻ"\t',
+    'Trần Bình\thttps://www.facebook.com/binh.tran',
+  ].join('\n'));
+  assert.equal(multiline.meta.scanTime, '09:15:00 29/11/2026');
+  assert.equal(multiline.meta.fbCount, '23 lượt chia sẻ');
+  assert.equal(multiline.ignored.length, 0);
+  assert.deepEqual(multiline.sharers.map((x) => [x.line, x.key]), [[4, 'u:binh.tran']]);
+});
+
 // ---------- Đối chiếu ----------
 
 const lines = (arr, f) => arr.map((it) => (f ? f(it) : it.member.line));

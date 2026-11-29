@@ -6,6 +6,7 @@
 <!-- Trang không được gửi request nào ra ngoài: chặn mọi kết nối, ảnh, font, form ngoài. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="diem-danh-app" content="tool-check-share-fb">
 <title>Điểm danh share bài Facebook</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/diem-danh.css">
@@ -14,8 +15,8 @@
 <header class="masthead">
   <div class="wrap">
     <h1>Điểm danh share</h1>
-    <p class="lede">Dán danh sách hội viên và danh sách người đã share bài. Trang tự đối chiếu xem hội viên nào đã share.</p>
-    <p class="privacy">Mọi thứ chạy trên máy này. Danh sách không được gửi đi đâu.</p>
+    <p class="lede">Dán danh sách hội viên và link bài viết Facebook rồi bấm <strong>Check</strong>. Tiện ích tự mở bài, cuộn khung lượt chia sẻ công khai và đối chiếu ngay.</p>
+    <p class="privacy">Mọi thứ chạy trên máy này. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
   </div>
 </header>
 
@@ -37,10 +38,59 @@
 
     <div class="field">
       <div class="field-head">
-        <label for="shares"><span class="step" aria-hidden="true">2</span>Người đã share bài</label>
+        <label for="post-url"><span class="step" aria-hidden="true">2</span>Bài viết &amp; người đã share</label>
+        <span class="ext-pill" id="ext-pill" data-state="checking">Đang kiểm tra tiện ích…</span>
       </div>
-      <p class="hint" id="shares-hint">Tạm thời dán tay kết quả quét: mỗi người một dòng gồm Tên và Link. Hoặc mỗi dòng một link.</p>
-      <textarea id="shares" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="shares-hint shares-status"
+      <p class="hint" id="post-hint">Dán link bài viết trên trang cá nhân Facebook rồi bấm <strong>Check</strong> (cần đăng nhập sẵn Facebook trên trình duyệt này).</p>
+
+      <div class="check-box">
+        <div class="check-row">
+          <input type="url" id="post-url" spellcheck="false" autocomplete="off" aria-describedby="post-hint"
+            placeholder="https://www.facebook.com/.../posts/... hoặc https://www.facebook.com/share/p/...">
+          <button type="button" class="btn btn-primary btn-check" id="btn-check">Check</button>
+        </div>
+
+        <div class="check-progress" id="check-progress" hidden>
+          <div class="progress-main">
+            <span class="pulse" aria-hidden="true"></span>
+            <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
+          </div>
+          <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
+        </div>
+
+        <p class="check-note" id="check-note" role="status" aria-live="polite" hidden></p>
+
+        <div class="check-error" id="check-error" role="alert" hidden>
+          <p class="check-error-title" id="check-error-title"></p>
+          <p class="check-error-body" id="check-error-body"></p>
+        </div>
+
+        <div class="ext-guide" id="ext-guide" hidden>
+          <div class="ext-guide-head">
+            <strong id="ext-guide-title">Máy này chưa cài tiện ích Quét share</strong>
+            <button type="button" class="btn-text" id="btn-hide-guide">Thu gọn</button>
+          </div>
+          <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút <strong>Check</strong> tự lấy danh sách người share:</p>
+          <ol class="ext-steps">
+            <li>Bấm <a href="extension/quet-share-extension.zip" download="quet-share-extension.zip"><strong>Tải gói tiện ích (.zip)</strong></a> về máy rồi <strong>Giải nén (Extract All)</strong> ra một thư mục.</li>
+            <li>Mở trang quản lý tiện ích của trình duyệt: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
+            <li>Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
+            <li>Quay lại trang này bấm <strong>Kiểm tra lại tiện ích</strong> (hoặc tải lại trang F5) rồi bấm <strong>Check</strong>.</li>
+          </ol>
+          <div class="ext-guide-actions">
+            <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
+            <a class="btn btn-sm" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
+            <button type="button" class="btn-text" id="btn-recheck-ext">Đã cài xong — kiểm tra lại</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="manual-head">
+        <label for="shares" class="sub-label">Danh sách người đã share</label>
+        <button type="button" class="btn-text" id="btn-show-guide" hidden>Cách cài tiện ích</button>
+      </div>
+      <p class="hint" id="shares-hint">Tự điền sau khi bấm Check, hoặc dán tay Tên và Link để dự phòng khi tiện ích hỏng.</p>
+      <textarea id="shares" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="shares-hint shares-status"
         placeholder="Nguyễn Văn An&#9;https://www.facebook.com/...&#10;Trần Thị Bình&#9;https://www.facebook.com/profile.php?id=..."></textarea>
       <div class="field-foot">
         <p class="status" id="shares-status" aria-live="polite"></p>

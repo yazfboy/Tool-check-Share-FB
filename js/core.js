@@ -224,8 +224,8 @@
   }
 
   /** Đọc bảng (hội viên hoặc người share): tự nhận cột link, cột tên, cột STT, dòng tiêu đề. */
-  function analyze(text) {
-    const rows = parseTable(text).filter((r) => !isEmptyRow(r));
+  function analyze(text, preRows) {
+    const rows = (preRows || parseTable(text)).filter((r) => !isEmptyRow(r));
     const info = rows.map((r) => r.cells.map((c) => findLink(c)));
     const ncol = rows.reduce((mx, r) => Math.max(mx, r.cells.length), 0);
 
@@ -316,17 +316,19 @@
     if (!lines.length) return null;
     const meta = { scanTime: null, seenCount: null, mode: null, postUrl: null, fbCount: null };
     const afterLabel = (seg) => seg.replace(/^\s*\S+\s+[^\s:]+\s*:?\s*/, '').trim(); // bỏ 2 chữ nhãn và dấu ":"
-    for (const line of lines) {
-      for (let seg of line.replace(/^\s*#+/, '').split('|')) {
-        seg = seg.trim();
-        if (!seg) continue;
-        const n = headerNorm(seg);
-        let m;
-        if (/^quet luc\b/.test(n)) meta.scanTime = afterLabel(seg) || null;
-        else if ((m = /^(\d[\d.,\s]*)\s*nguoi\b/.exec(n))) meta.seenCount = parseInt(m[1].replace(/\D/g, ''), 10);
-        else if (/^cach lay\b/.test(n)) meta.mode = seg.replace(/^[^:]*:\s*/, '').trim() || null;
-        else if (/^facebook bao\b/.test(n)) meta.fbCount = afterLabel(seg) || null;
-        else if (/^https?:\/\//i.test(seg)) meta.postUrl = seg;
+    for (const raw of lines) {
+      for (const line of String(raw).split(/\r?\n(?=\s*#)/)) {
+        for (let seg of line.replace(/^\s*#+/, '').split('|')) {
+          seg = seg.replace(/\s+/g, ' ').trim();
+          if (!seg) continue;
+          const n = headerNorm(seg);
+          let m;
+          if (/^quet luc\b/.test(n)) meta.scanTime = afterLabel(seg) || null;
+          else if ((m = /^(\d[\d.,\s]*)\s*nguoi\b/.exec(n))) meta.seenCount = parseInt(m[1].replace(/\D/g, ''), 10);
+          else if (/^cach lay\b/.test(n)) meta.mode = seg.replace(/^[^:]*:\s*/, '').trim() || null;
+          else if (/^facebook bao\b/.test(n)) meta.fbCount = afterLabel(seg) || null;
+          else if (/^https?:\/\//i.test(seg)) meta.postUrl = seg;
+        }
       }
     }
     return meta;
@@ -335,18 +337,14 @@
   /** Danh sách người share -> {sharers:[{line,name,key,url}], ignored, duplicateCount, meta} */
   function parseShares(text) {
     const src = String(text == null ? '' : text);
-    // Dòng thông tin lần quét = một ô duy nhất (không có Tab) bắt đầu bằng "#".
-    // Đọc theo bảng trước để không nhầm cột STT "#1" hay dòng phụ "#..." nằm trong ô nhiều dòng.
-    const metaRows = new Set();
+    // Dòng thông tin lần quét = một ô duy nhất (các ô còn lại trống) bắt đầu bằng "#".
+    // Lấy thẳng ô đã gỡ ngoặc từ parseTable để không hỏng khi Excel/Sheets bọc "..." (có dấu " hoặc Alt+Enter).
+    const metaLines = [], dataRows = [];
     for (const row of parseTable(src)) {
-      if (/^\s*#/.test(row.cells[0]) && row.cells.slice(1).every((c) => !c.trim())) metaRows.add(row.line);
+      if (/^\s*#/.test(row.cells[0]) && row.cells.slice(1).every((c) => !c.trim())) metaLines.push(row.cells[0]);
+      else dataRows.push(row);
     }
-    const metaLines = [];
-    const body = src.split(/\r\n|\n|\r/).map((l, i) => {
-      if (metaRows.has(i + 1)) { metaLines.push(l.split('\t')[0]); return ''; }
-      return l;
-    }).join('\n');
-    const a = analyze(body);
+    const a = analyze(null, dataRows);
     const sharers = [], ignored = [], byKey = new Map();
     let duplicateCount = 0;
     for (const r of a.rows) {

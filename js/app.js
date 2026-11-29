@@ -21,6 +21,11 @@
     members: $('members'), shares: $('shares'),
     membersStatus: $('members-status'), sharesStatus: $('shares-status'),
     btnSample: $('btn-sample'), btnClearMembers: $('btn-clear-members'), btnClearShares: $('btn-clear-shares'),
+    postUrl: $('post-url'), btnCheck: $('btn-check'), btnCancel: $('btn-cancel'),
+    extPill: $('ext-pill'), extGuide: $('ext-guide'), extGuideTitle: $('ext-guide-title'), extGuideLead: $('ext-guide-lead'),
+    btnHideGuide: $('btn-hide-guide'), btnShowGuide: $('btn-show-guide'), btnRecheckExt: $('btn-recheck-ext'),
+    checkProgress: $('check-progress'), checkStage: $('check-stage'), checkNote: $('check-note'),
+    checkError: $('check-error'), checkErrorTitle: $('check-error-title'), checkErrorBody: $('check-error-body'),
     empty: $('empty'), summary: $('summary'), groups: $('groups'),
     tallyX: $('tally-x'), tallyY: $('tally-y'), tallyK: $('tally-k'), tallyCheck: $('tally-check'),
     segs: Array.from(document.querySelectorAll('#bar .seg')),
@@ -29,6 +34,10 @@
     tabs: Array.from(document.querySelectorAll('[role="tab"]')),
     panel: $('panel'), groupDesc: $('group-desc'), tableWrap: $('table-wrap'), table: $('table'), groupEmpty: $('group-empty'),
   };
+
+  const MIN_EXT_VERSION = '1.0.0';
+  const WEB_TO_EXT = 'diem-danh-share:web->ext';
+  const EXT_TO_WEB = 'diem-danh-share:ext->web';
 
   const state = {
     members: C.parseMembers(''),
@@ -39,6 +48,8 @@
     saveOk: true,
     pasteNote: { members: '', shares: '' },
     fromPaste: { members: false, shares: false },
+    ext: { status: 'checking', version: '' },
+    scan: { active: false, jobId: '', stage: 'idle', seenCount: 0, fbCount: '', hidden: false, startedAt: 0, timer: null },
   };
 
   const fmt = (n) => Number(n).toLocaleString('vi-VN');
@@ -235,7 +246,7 @@
   function renderWarnings(r) {
     const items = [];
     const seeInvalid = () => h('button', { type: 'button', class: 'btn-text', 'data-goto': 'invalid' }, 'Xem nhóm Link hội viên lỗi');
-    if (!el.shares.value.trim()) items.push(h('li', { class: 'info' }, 'Chưa có danh sách người share. Dán vào ô 2 để đối chiếu.'));
+    if (!el.shares.value.trim()) items.push(h('li', { class: 'info' }, 'Chưa có danh sách người share. Dán link bài viết rồi bấm Check (hoặc dán tay vào ô 2) để đối chiếu.'));
     if (r.duplicateCount) {
       items.push(h('li', null, fmt(r.duplicateCount) + ' dòng hội viên trùng link với dòng khác, mỗi link chỉ tính 1 lần. ', seeInvalid()));
     }
@@ -484,6 +495,391 @@
     el.tabs.find((t) => t.dataset.group === state.group).focus();
   });
 
+  // ---------- Tiện ích Quét share (Extension): phát hiện, tiến độ, huỷ & báo lỗi ----------
+
+  let reqCounter = 0;
+  const pendingReqs = new Map();
+
+  function compareSemver(vA, vB) {
+    const pa = String(vA || '0.0.0').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(vB || '0.0.0').split('.').map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  function postOrigin() {
+    const o = window.location.origin;
+    return o && o !== 'null' ? o : '*';
+  }
+
+  function sendExtRequest(type, extra, timeoutMs) {
+    return new Promise((resolve) => {
+      if (window.location.protocol === 'file:') {
+        resolve({ ok: false, code: 'FILE_PROTOCOL' });
+        return;
+      }
+      const reqId = 'req-' + (++reqCounter) + '-' + Date.now();
+      const timer = setTimeout(() => {
+        pendingReqs.delete(reqId);
+        resolve({ ok: false, code: 'NO_EXT_RESPONSE' });
+      }, timeoutMs || 600);
+      pendingReqs.set(reqId, (res) => {
+        clearTimeout(timer);
+        resolve(res);
+      });
+      window.postMessage(Object.assign({ __channel: WEB_TO_EXT, type, reqId }, extra || {}), postOrigin());
+    });
+  }
+
+  function setExtState(status, version, autoOpenGuide) {
+    state.ext.status = status;
+    state.ext.version = version || '';
+    if (!el.extPill) return;
+    el.extPill.setAttribute('data-state', status);
+
+    if (status === 'ready') {
+      el.extPill.textContent = '✓ Đã cài tiện ích v' + version;
+      el.extGuide.hidden = true;
+      el.btnShowGuide.hidden = false;
+      el.btnShowGuide.textContent = 'Hướng dẫn tiện ích';
+      return;
+    }
+
+    if (status === 'outdated') {
+      el.extPill.textContent = 'Tiện ích bản cũ (v' + version + ')';
+      el.extGuideTitle.textContent = 'Tiện ích Quét share trên máy đang là bản cũ (v' + version + ' — cần v' + MIN_EXT_VERSION + '+)';
+      el.extGuideLead.textContent = 'Hãy tải gói tiện ích mới bên dưới, giải nén đè (hoặc nạp lại trong trang quản lý tiện ích) rồi bấm Kiểm tra lại:';
+      if (autoOpenGuide) el.extGuide.hidden = false;
+      el.btnShowGuide.hidden = !el.extGuide.hidden;
+      el.btnShowGuide.textContent = 'Cách cập nhật tiện ích';
+      return;
+    }
+
+    const isFile = window.location.protocol === 'file:';
+    el.extPill.textContent = isFile ? 'Đang mở bằng file://' : 'Chưa cài tiện ích';
+    el.extGuideTitle.textContent = isFile
+      ? 'Cần mở trang qua link web cố định (hoặc localhost) để dùng nút Check'
+      : 'Máy này chưa cài tiện ích Quét share';
+    el.extGuideLead.textContent = isFile
+      ? 'Trình duyệt không gắn tiện ích vào file mở trực tiếp từ ổ cứng (file://). Hãy mở bằng link web chính thức (hoặc http://localhost) và cài tiện ích theo 4 bước dưới đây; tại đây bạn vẫn dán tay được danh sách vào ô 2:'
+      : 'Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút Check tự mở bài và lấy danh sách người share:';
+    if (autoOpenGuide) el.extGuide.hidden = false;
+    el.btnShowGuide.hidden = !el.extGuide.hidden;
+    el.btnShowGuide.textContent = 'Cách cài tiện ích';
+  }
+
+  async function detectExtension(openGuideOnMissing) {
+    const domVer = document.documentElement.getAttribute('data-diem-danh-ext') || '';
+    const res = await sendExtRequest('PING', null, 450);
+    const ver = (res && res.ok && res.version) ? res.version : domVer;
+    if (ver) {
+      if (compareSemver(ver, MIN_EXT_VERSION) < 0) {
+        setExtState('outdated', ver, true);
+        return 'outdated';
+      }
+      setExtState('ready', ver, false);
+      return 'ready';
+    }
+    setExtState('missing', '', !!openGuideOnMissing);
+    return 'missing';
+  }
+
+  function fmtElapsed(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  function renderScanProgress() {
+    if (!state.scan.active) return;
+    const elapsed = fmtElapsed(Date.now() - state.scan.startedAt);
+    const fb = state.scan.fbCount ? ' · Facebook báo: ' + state.scan.fbCount : '';
+    let txt;
+    if (state.scan.stage === 'opening_post') {
+      txt = 'Đang mở bài viết trên Facebook… (' + elapsed + ')';
+    } else if (state.scan.stage === 'opening_dialog') {
+      txt = 'Đang mở khung lượt chia sẻ…' + fb + ' (' + elapsed + ')';
+    } else {
+      txt = 'Đang cuộn danh sách — đã thấy ' + fmt(state.scan.seenCount) + ' người' + fb + ' (' + elapsed + ')';
+      if (state.scan.hidden) txt += ' · Hãy để cửa sổ Facebook hiện trên màn hình để tải tiếp';
+    }
+    el.checkStage.textContent = txt;
+  }
+
+  function clearCheckMessages() {
+    el.checkError.hidden = true;
+    el.checkErrorTitle.textContent = '';
+    el.checkErrorBody.textContent = '';
+    el.checkNote.hidden = true;
+    el.checkNote.textContent = '';
+  }
+
+  function showCheckNote(text) {
+    el.checkError.hidden = true;
+    el.checkNote.textContent = text;
+    el.checkNote.hidden = !text;
+  }
+
+  function describeScanError(code, subreason, fbCount) {
+    switch (code) {
+      case 'NOT_LOGGED_IN':
+        return {
+          title: 'Chưa đăng nhập Facebook trên trình duyệt này',
+          body: 'Tiện ích mở bài viết nhưng trình duyệt hiện chưa đăng nhập Facebook (hoặc phiên đăng nhập đã hết hạn). Hãy mở facebook.com ở một tab mới trên chính trình duyệt này, đăng nhập vào tài khoản Facebook của bạn, rồi quay lại bấm Check.'
+        };
+      case 'INVALID_POST_URL':
+        if (subreason === 'empty') {
+          return {
+            title: 'Link không phải bài viết (ô link đang để trống)',
+            body: 'Bạn chưa dán địa chỉ bài viết cần điểm danh. Hãy mở bài viết trên trang cá nhân Facebook, sao chép liên kết bài viết rồi dán vào ô trên trước khi bấm Check.'
+          };
+        }
+        if (subreason === 'group') {
+          return {
+            title: 'Link không phải bài viết trên trang cá nhân (đang là link Nhóm)',
+            body: 'Địa chỉ vừa dán thuộc một Nhóm Facebook, trong khi công cụ chỉ hỗ trợ bài đăng trên trang cá nhân. Hãy lấy đúng link bài viết trên trang cá nhân rồi bấm Check lại.'
+          };
+        }
+        if (subreason === 'profile') {
+          return {
+            title: 'Link không phải bài viết (đang là link trang cá nhân)',
+            body: 'Bạn vừa dán link trang cá nhân chứ không phải một bài viết cụ thể. Hãy mở đúng bài viết trên Facebook, bấm vào mốc thời gian đăng bài (hoặc nút Chia sẻ → Sao chép liên kết) để lấy link bài viết rồi dán lại.'
+          };
+        }
+        if (subreason === 'story') {
+          return {
+            title: 'Link không phải bài viết thường (đang là link Tin / Story)',
+            body: 'Tin (Story) không có khung danh sách người chia sẻ công khai như bài viết trên trang cá nhân. Hãy dán link bài viết đăng trên trang cá nhân rồi bấm Check lại.'
+          };
+        }
+        if (subreason === 'short-domain') {
+          return {
+            title: 'Link không phải địa chỉ bài viết trên facebook.com',
+            body: 'Link rút gọn tên miền ngoài (fb.me / fb.watch / m.me) không đọc trực tiếp được. Hãy mở link đó trên trình duyệt để chuyển sang địa chỉ facebook.com đầy đủ, copy địa chỉ trên thanh URL rồi dán lại.'
+          };
+        }
+        return {
+          title: 'Link không phải bài viết Facebook',
+          body: 'Địa chỉ vừa nhập không phải link một bài viết trên trang cá nhân Facebook. Hãy mở bài viết trên facebook.com, bấm Chia sẻ → Sao chép liên kết (hoặc copy thanh địa chỉ của bài viết) rồi dán lại vào ô trên.'
+        };
+      case 'POST_UNAVAILABLE':
+        return {
+          title: 'Bài viết không mở được hoặc không để công khai',
+          body: 'Facebook báo nội dung không hiển thị với tài khoản đang dùng — có thể link bị hỏng, bài đã xoá, hoặc bài đang để chế độ Chỉ mình tôi / Bạn bè (mà tài khoản đang quét chưa kết bạn). Hãy kiểm tra bài viết trên Facebook và đảm bảo bài để chế độ Công khai rồi bấm Check lại.'
+        };
+      case 'NO_SHARES':
+        if (subreason === 'only-author') {
+          return {
+            title: 'Bài viết chưa có lượt chia sẻ công khai nào từ người khác',
+            body: 'Khung lượt chia sẻ hiện chỉ có chính tác giả bài gốc tự chia sẻ lại bài của mình, chưa có hội viên nào khác chia sẻ công khai. Hãy nhắc hội viên chia sẻ ở chế độ Công khai rồi bấm Check lại.'
+          };
+        }
+        return {
+          title: 'Bài viết không có lượt chia sẻ nào hiển thị',
+          body: 'Chưa có ai chia sẻ bài viết này, hoặc tất cả lượt chia sẻ đều để chế độ Bạn bè / Chỉ mình tôi nên Facebook không cho xem danh sách' +
+            (fbCount ? ' (Facebook đang ghi nhận “' + fbCount + '” tính cả lượt chia sẻ riêng tư)' : '') +
+            '. Hãy nhắc hội viên chuyển bài share sang chế độ Công khai rồi bấm Check lại.'
+        };
+      case 'NO_SHARE_DIALOG':
+        return {
+          title: 'Không thấy khung “lượt chia sẻ” của bài viết',
+          body: 'Tiện ích đã mở bài viết nhưng không mở được khung danh sách người chia sẻ (nút lượt chia sẻ không phản hồi hoặc khung bị đóng giữa chừng). Hãy kiểm tra trên Facebook xem dòng “… lượt chia sẻ” của bài có mở được không rồi bấm Check lại; nếu cần gấp vẫn có thể dán tay danh sách vào ô dự phòng bên dưới.'
+        };
+      case 'UNRECOGNIZED_UI':
+        return {
+          title: 'Không nhận diện được người share (Facebook đổi giao diện)',
+          body: 'Đã mở trang bài viết/khung chia sẻ nhưng không tách được trang cá nhân người share — nhiều khả năng Facebook đã thay đổi cấu trúc giao diện. Hãy báo cho người phụ trách kỹ thuật cập nhật tiện ích; trong lúc chờ sửa, bạn vẫn có thể dán tay danh sách Tên và Link vào ô dự phòng bên dưới.'
+        };
+      case 'TIMEOUT':
+        return {
+          title: 'Quá thời gian chờ phản hồi từ Facebook',
+          body: 'Đã hết thời gian chờ mà trang bài viết hoặc danh sách chia sẻ vẫn chưa tải xong (do mạng chậm, cửa sổ Facebook bị che khuất/thu nhỏ làm ngừng tải, hoặc bài quá lớn). Tab Facebook đã được đóng tự động. Hãy kiểm tra mạng, giữ cửa sổ Facebook hiện trên màn hình rồi bấm Check lại.'
+        };
+      case 'BUSY':
+        return {
+          title: 'Tiện ích đang bận quét một bài khác',
+          body: 'Đang có một lượt quét khác chạy trên trình duyệt này. Hãy chờ lượt đó xong hoặc bấm Huỷ ở tab đang quét rồi thử lại.'
+        };
+      case 'FORBIDDEN_ORIGIN':
+        return {
+          title: 'Trang hiện tại chưa được cấp quyền gọi tiện ích',
+          body: 'Tiện ích chỉ nhận lệnh từ đúng link chính thức của trang Điểm danh share hoặc bản chạy local khi phát triển. Hãy mở đúng link chính thức rồi bấm Check.'
+        };
+      default:
+        return {
+          title: 'Không liên lạc được với tiện ích Quét share',
+          body: 'Tiện ích vừa được cài lại hoặc tạm ngưng. Hãy nhấn F5 tải lại trang web này rồi bấm Check lại.'
+        };
+    }
+  }
+
+  function showScanError(code, subreason, fbCount) {
+    const info = describeScanError(code, subreason, fbCount);
+    el.checkNote.hidden = true;
+    el.checkErrorTitle.textContent = info.title;
+    el.checkErrorBody.textContent = info.body;
+    el.checkError.hidden = false;
+  }
+
+  function enterScanningUi(jobId) {
+    clearCheckMessages();
+    state.scan.active = true;
+    state.scan.jobId = jobId || '';
+    state.scan.stage = 'opening_post';
+    state.scan.seenCount = 0;
+    state.scan.fbCount = '';
+    state.scan.hidden = false;
+    state.scan.startedAt = Date.now();
+    el.btnCheck.disabled = true;
+    el.postUrl.disabled = true;
+    el.btnCancel.disabled = false;
+    el.btnCancel.textContent = 'Huỷ';
+    el.checkProgress.hidden = false;
+    renderScanProgress();
+    clearInterval(state.scan.timer);
+    state.scan.timer = setInterval(renderScanProgress, 1000);
+  }
+
+  function exitScanningUi() {
+    state.scan.active = false;
+    state.scan.jobId = '';
+    state.scan.stage = 'idle';
+    clearInterval(state.scan.timer);
+    state.scan.timer = null;
+    el.checkProgress.hidden = true;
+    el.btnCheck.disabled = false;
+    el.postUrl.disabled = false;
+    el.btnCancel.disabled = false;
+    el.btnCancel.textContent = 'Huỷ';
+  }
+
+  async function onCheckClick() {
+    if (state.scan.active) return;
+    clearCheckMessages();
+
+    const extStatus = await detectExtension(true);
+    if (extStatus !== 'ready') {
+      el.extGuide.hidden = false;
+      el.btnShowGuide.hidden = true;
+      el.extGuide.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+      return;
+    }
+
+    const rawUrl = el.postUrl.value;
+    enterScanningUi('');
+
+    const customOpts = window.__DIEM_DANH_SCAN_OPTIONS__ || null;
+    const res = await sendExtRequest('START_SCAN', { postUrl: rawUrl, options: customOpts }, 5000);
+    if (!state.scan.active) return; // Người dùng đã bấm Huỷ ngay lập tức
+
+    if (!res || !res.ok) {
+      exitScanningUi();
+      if (!res || res.code === 'NO_EXT_RESPONSE' || res.code === 'EXT_DISCONNECTED') {
+        await detectExtension(true);
+        if (state.ext.status !== 'ready') return;
+      }
+      showScanError((res && res.code) || 'EXT_DISCONNECTED', res && res.subreason, res && res.fbCount);
+      return;
+    }
+
+    state.scan.jobId = res.jobId || '';
+    state.scan.stage = res.stage || 'opening_post';
+    renderScanProgress();
+  }
+
+  async function onCancelClick() {
+    if (!state.scan.active) return;
+    el.btnCancel.disabled = true;
+    el.btnCancel.textContent = 'Đang huỷ…';
+    await sendExtRequest('CANCEL_SCAN', null, 3000);
+    exitScanningUi();
+    showCheckNote('Đã huỷ quét và đóng tab Facebook. Trang đã về trạng thái chờ.');
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || !ev.data || ev.data.__channel !== EXT_TO_WEB) return;
+    const msg = ev.data;
+
+    if (msg.type === 'EXT_READY') {
+      const ver = msg.version || document.documentElement.getAttribute('data-diem-danh-ext') || '';
+      if (ver) {
+        setExtState(compareSemver(ver, MIN_EXT_VERSION) < 0 ? 'outdated' : 'ready', ver, compareSemver(ver, MIN_EXT_VERSION) < 0);
+      }
+      return;
+    }
+
+    if (msg.type === 'EXT_RESPONSE' && msg.reqId && pendingReqs.has(msg.reqId)) {
+      const fn = pendingReqs.get(msg.reqId);
+      pendingReqs.delete(msg.reqId);
+      fn(msg);
+      return;
+    }
+
+    if (msg.type === 'SCAN_PROGRESS') {
+      if (!state.scan.active) return;
+      if (msg.jobId && state.scan.jobId && msg.jobId !== state.scan.jobId) return;
+      state.scan.stage = msg.stage || state.scan.stage;
+      if (typeof msg.seenCount === 'number') state.scan.seenCount = msg.seenCount;
+      if (msg.fbCount) state.scan.fbCount = msg.fbCount;
+      state.scan.hidden = !!msg.hidden;
+      renderScanProgress();
+      return;
+    }
+
+    if (msg.type === 'SCAN_TAB_CLOSED') {
+      if (!state.scan.active) return;
+      exitScanningUi();
+      showCheckNote('Cửa sổ bài viết Facebook đã đóng trước khi quét xong. Trang đã về trạng thái chờ.');
+      return;
+    }
+
+    if (msg.type === 'SCAN_RESULT') {
+      if (!state.scan.active) return;
+      if (msg.jobId && state.scan.jobId && msg.jobId !== state.scan.jobId) return;
+      exitScanningUi();
+      if (!msg.ok) {
+        showScanError(msg.code || 'UNRECOGNIZED_UI', msg.subreason || '', msg.fbCount || '');
+        return;
+      }
+      // Đưa dữ liệu người share vào đúng ô #shares và phát sự kiện input theo hợp đồng Phase 1.
+      el.shares.value = msg.tsv || '';
+      state.pasteNote.shares = '';
+      el.shares.dispatchEvent(new Event('input', { bubbles: true }));
+      later.shares.cancel();
+      applyShares();
+      render();
+      showCheckNote(
+        'Đã quét xong: thấy ' + fmt(msg.count || state.shares.sharers.length) + ' người share công khai' +
+        (msg.fbCount ? ' (Facebook báo: ' + msg.fbCount + ')' : '') + '. Tab Facebook đã tự đóng.'
+      );
+      if (state.members.rows.length > 0) {
+        el.summary.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+      }
+    }
+  });
+
+  el.btnCheck.addEventListener('click', onCheckClick);
+  el.postUrl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      onCheckClick();
+    }
+  });
+  el.btnCancel.addEventListener('click', onCancelClick);
+  el.btnHideGuide.addEventListener('click', () => {
+    el.extGuide.hidden = true;
+    el.btnShowGuide.hidden = false;
+  });
+  el.btnShowGuide.addEventListener('click', () => {
+    el.extGuide.hidden = false;
+    el.btnShowGuide.hidden = true;
+  });
+  el.btnRecheckExt.addEventListener('click', async () => {
+    const st = await detectExtension(true);
+    if (st === 'ready') showCheckNote('Đã kết nối tiện ích Quét share v' + state.ext.version + '. Bạn có thể bấm Check ngay.');
+  });
+
   // ---------- Khởi động ----------
 
   const saved = readSaved();
@@ -494,4 +890,5 @@
   state.members = C.parseMembers(el.members.value);
   state.shares = C.parseShares(el.shares.value);
   render();
+  detectExtension(window.location.protocol === 'http:' || window.location.protocol === 'https:');
 })();
