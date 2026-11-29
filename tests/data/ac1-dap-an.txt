@@ -1,0 +1,8 @@
+Đáp án bộ dữ liệu AC1 (1000 dòng hội viên + dòng tiêu đề, 500 người share)
+X/Y = 420/950
+Đã share (khớp link): 420
+Khớp theo tên — cần kiểm tra: 10
+Chưa thấy share công khai: 520
+Link hội viên lỗi: 50 (gồm 30 dòng trùng link, 5 link share, 5 link bài viết, 5 link ảnh, 5 dòng không có link)
+Người share không có trong danh sách: 70
+Thời điểm quét: 10:30:00 29/11/2026 | Facebook báo: 612 lượt chia sẻ
