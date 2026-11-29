@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Trang không được gửi request nào ra ngoài: chặn mọi kết nối, ảnh, font, form ngoài. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="diem-danh-app" content="tool-check-share-fb">
+<title>Điểm danh share bài Facebook</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/diem-danh.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <h1>Điểm danh share</h1>
+    <p class="lede">Dán danh sách hội viên và link bài viết Facebook rồi bấm <strong>Check</strong>. Tiện ích tự mở bài, cuộn khung lượt chia sẻ công khai và đối chiếu ngay.</p>
+    <p class="privacy">Mọi thứ chạy trên máy này. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="inputs" aria-label="Dữ liệu đối chiếu">
+    <div class="field">
+      <div class="field-head">
+        <label for="members"><span class="step" aria-hidden="true">1</span>Danh sách hội viên</label>
+        <button type="button" class="btn-text" id="btn-sample">Dùng dữ liệu mẫu</button>
+      </div>
+      <p class="hint" id="members-hint">Dán thẳng từ Excel hoặc Google Sheets, có thể gồm cột STT, Tên, Link. Hoặc mỗi dòng một link. Trang tự nhớ danh sách này cho lần mở sau.</p>
+      <textarea id="members" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="members-hint members-status"
+        placeholder="STT&#9;Họ và tên&#9;Link Facebook&#10;1&#9;Nguyễn Văn An&#9;https://www.facebook.com/...&#10;2&#9;Trần Thị Bình&#9;https://www.facebook.com/profile.php?id=..."></textarea>
+      <div class="field-foot">
+        <p class="status" id="members-status" aria-live="polite"></p>
+        <button type="button" class="btn-text danger" id="btn-clear-members">Xoá danh sách</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="post-url"><span class="step" aria-hidden="true">2</span>Bài viết &amp; người đã share</label>
+        <span class="ext-pill" id="ext-pill" data-state="checking">Đang kiểm tra tiện ích…</span>
+      </div>
+      <p class="hint" id="post-hint">Dán link bài viết trên trang cá nhân Facebook rồi bấm <strong>Check</strong> (cần đăng nhập sẵn Facebook trên trình duyệt này).</p>
+
+      <div class="check-box">
+        <div class="check-row">
+          <input type="url" id="post-url" spellcheck="false" autocomplete="off" aria-describedby="post-hint"
+            placeholder="https://www.facebook.com/.../posts/... hoặc https://www.facebook.com/share/p/...">
+          <button type="button" class="btn btn-primary btn-check" id="btn-check">Check</button>
+        </div>
+
+        <div class="check-progress" id="check-progress" hidden>
+          <div class="progress-main">
+            <span class="pulse" aria-hidden="true"></span>
+            <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
+          </div>
+          <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
+        </div>
+
+        <p class="check-note" id="check-note" role="status" aria-live="polite" hidden></p>
+
+        <div class="check-error" id="check-error" role="alert" hidden>
+          <p class="check-error-title" id="check-error-title"></p>
+          <p class="check-error-body" id="check-error-body"></p>
+        </div>
+
+        <div class="ext-guide" id="ext-guide" hidden>
+          <div class="ext-guide-head">
+            <strong id="ext-guide-title">Máy này chưa cài tiện ích Quét share</strong>
+            <button type="button" class="btn-text" id="btn-hide-guide">Thu gọn</button>
+          </div>
+          <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút <strong>Check</strong> tự lấy danh sách người share:</p>
+          <ol class="ext-steps">
+            <li>Bấm <a href="extension/quet-share-extension.zip" download="quet-share-extension.zip"><strong>Tải gói tiện ích (.zip)</strong></a> về máy rồi <strong>Giải nén (Extract All)</strong> ra một thư mục.</li>
+            <li>Mở trang quản lý tiện ích của trình duyệt: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
+            <li>Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
+            <li>Quay lại trang này bấm <strong>Kiểm tra lại tiện ích</strong> (hoặc tải lại trang F5) rồi bấm <strong>Check</strong>.</li>
+          </ol>
+          <div class="ext-guide-actions">
+            <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
+            <a class="btn btn-sm" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
+            <button type="button" class="btn-text" id="btn-recheck-ext">Đã cài xong — kiểm tra lại</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="manual-head">
+        <label for="shares" class="sub-label">Danh sách người đã share</label>
+        <button type="button" class="btn-text" id="btn-show-guide" hidden>Cách cài tiện ích</button>
+      </div>
+      <p class="hint" id="shares-hint">Tự điền sau khi bấm Check, hoặc dán tay Tên và Link để dự phòng khi tiện ích hỏng.</p>
+      <textarea id="shares" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="shares-hint shares-status"
+        placeholder="Nguyễn Văn An&#9;https://www.facebook.com/...&#10;Trần Thị Bình&#9;https://www.facebook.com/profile.php?id=..."></textarea>
+      <div class="field-foot">
+        <p class="status" id="shares-status" aria-live="polite"></p>
+        <button type="button" class="btn-text danger" id="btn-clear-shares">Xoá</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="result" aria-labelledby="result-title">
+    <h2 id="result-title" class="visually-hidden">Kết quả đối chiếu</h2>
+
+    <div class="empty" id="empty">
+      <p>Chưa có danh sách hội viên. Dán danh sách vào ô 1 để bắt đầu, hoặc bấm <strong>Dùng dữ liệu mẫu</strong> để xem thử.</p>
+    </div>
+
+    <div class="summary" id="summary" hidden>
+      <p class="tally" aria-live="polite">
+        <span class="tally-x" id="tally-x">0</span><span class="tally-y">/<span id="tally-y">0</span></span>
+        <span class="tally-label">hội viên đã share</span>
+      </p>
+      <p class="tally-check" id="tally-check" hidden><span class="marker">+<span id="tally-k">0</span> khớp theo tên — cần kiểm tra</span></p>
+      <div class="bar" id="bar" aria-hidden="true">
+        <span class="seg seg-shared"></span><span class="seg seg-name"></span><span class="seg seg-not"></span>
+      </div>
+      <p class="caveat">Y là số hội viên có link hợp lệ, không tính trùng. Chỉ tính share công khai mà Facebook cho thấy, nên “chưa thấy share” không có nghĩa là chắc chắn chưa share.</p>
+
+      <div class="scan" id="scan" hidden></div>
+      <ul class="warnings" id="warnings"></ul>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-copy-all">Copy toàn bộ kết quả</button>
+        <button type="button" class="btn" id="btn-copy-not">Copy danh sách chưa thấy share</button>
+        <p class="copy-msg" id="copy-msg" role="status"></p>
+      </div>
+    </div>
+
+    <div class="groups" id="groups" hidden>
+      <div class="tabs" role="tablist" aria-label="Nhóm kết quả">
+        <button type="button" role="tab" class="tab" id="tab-shared" data-group="shared" aria-controls="panel"><span class="n">0</span><span class="t">Đã share (khớp link)</span></button>
+        <button type="button" role="tab" class="tab" id="tab-nameMatched" data-group="nameMatched" aria-controls="panel"><span class="n">0</span><span class="t">Khớp theo tên — cần kiểm tra</span></button>
+        <button type="button" role="tab" class="tab" id="tab-notShared" data-group="notShared" aria-controls="panel"><span class="n">0</span><span class="t">Chưa thấy share công khai</span></button>
+        <button type="button" role="tab" class="tab" id="tab-invalid" data-group="invalid" aria-controls="panel"><span class="n">0</span><span class="t">Link hội viên lỗi</span></button>
+        <button type="button" role="tab" class="tab" id="tab-outsiders" data-group="outsiders" aria-controls="panel"><span class="n">0</span><span class="t">Người share không có trong danh sách</span></button>
+      </div>
+      <div class="panel" id="panel" role="tabpanel" tabindex="0">
+        <p class="group-desc" id="group-desc"></p>
+        <div class="table-wrap" id="table-wrap">
+          <table id="table"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="group-empty" id="group-empty" hidden>Không có ai trong nhóm này.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Danh sách hội viên chỉ lưu trong trình duyệt trên máy này. Bấm “Xoá danh sách” để xoá. Danh sách người share không được lưu.</p>
+</footer>
+
+<script src="js/core.js"></script>
+<script src="js/sample-data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
