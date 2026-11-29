@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "phase0-mock-facebook",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bookmarklet/test/serve.mjs"],
+      "port": 5179
+    }
+  ]
+}
