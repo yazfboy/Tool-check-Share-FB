@@ -1,4 +1,4 @@
-// Kiểm thử logic & an toàn của tiện ích mở rộng (Phase 3).
+// Kiểm thử logic & an toàn của tiện ích mở rộng (Phase 4 — quét bằng cửa sổ ẩn danh).
 // Chạy: node --test tests/extension.test.js
 'use strict';
 const test = require('node:test');
@@ -11,9 +11,11 @@ const bg = require('../extension/background.js');
 const ROOT = path.join(__dirname, '..');
 const EXT_DIR = path.join(ROOT, 'extension');
 
-test('AC5: manifest.json chỉ xin quyền scripting, Facebook và domain web điểm danh', () => {
+test('manifest.json v1.1.0: cấu hình incognito spanning và chỉ xin quyền tối thiểu', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.version, '1.1.0');
+  assert.equal(manifest.incognito, 'spanning');
   assert.deepEqual(manifest.permissions, ['scripting']);
   for (const hp of manifest.host_permissions) {
     assert.ok(
@@ -36,7 +38,7 @@ test('AC5: manifest.json chỉ xin quyền scripting, Facebook và domain web đ
   }
 });
 
-test('AC5: mã nguồn tiện ích không đọc cookie/storage, không gọi mạng, không dùng innerHTML/eval', () => {
+test('mã nguồn tiện ích không đọc cookie/storage, không gọi mạng, không dùng innerHTML/eval, không tự mở tab thường', () => {
   for (const file of ['background.js', 'bridge.js', 'fb-scan.js']) {
     const src = fs.readFileSync(path.join(EXT_DIR, file), 'utf8')
       .split(/\r?\n/)
@@ -47,6 +49,7 @@ test('AC5: mã nguồn tiện ích không đọc cookie/storage, không gọi m�
       [/\beval\s*\(|new Function\s*\(/, 'eval / new Function'],
       [/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/, 'gửi request mạng'],
       [/document\.cookie|chrome\.cookies|localStorage|sessionStorage|indexedDB/, 'đọc/ghi cookie hoặc kho lưu trữ'],
+      [/chrome\.tabs\.create\b/, 'mở tab thường ngoài cửa sổ ẩn danh'],
     ];
     for (const [re, why] of banned) {
       assert.ok(!re.test(src), file + ' chứa mẫu bị cấm (' + why + '): ' + re);
@@ -59,7 +62,7 @@ test('gói quet-share-extension.zip đã đóng gói và khớp mã nguồn hi�
   assert.match(out, /OK: quet-share-extension\.zip/);
 });
 
-test('AC5: isAllowedWebUrl chỉ nhận đúng trang Điểm danh chính thức và bản local dev', () => {
+test('isAllowedWebUrl chỉ nhận đúng trang Điểm danh chính thức và bản local dev', () => {
   const allowed = [
     'https://yazfboy.github.io/Tool-check-Share-FB/',
     'https://yazfboy.github.io/Tool-check-Share-FB',
@@ -85,13 +88,15 @@ test('AC5: isAllowedWebUrl chỉ nhận đúng trang Điểm danh chính thức 
   for (const u of rejected) assert.equal(bg.isAllowedWebUrl(u), false, 'phải từ chối: ' + u);
 });
 
-test('AC3: validatePostUrl nhận đúng các dạng link bài viết cá nhân và chặn link sai', () => {
+test('validatePostUrl nhận đúng các dạng link bài viết công khai (kể cả bài trong nhóm công khai) và chặn link sai', () => {
   const prod = 'https://yazfboy.github.io/Tool-check-Share-FB/';
   const valid = [
     ['https://www.facebook.com/an.nguyen/posts/pfbid02AbCdEf', 'https://www.facebook.com/an.nguyen/posts/pfbid02AbCdEf'],
     ['m.facebook.com/an.nguyen/posts/123456789', 'https://www.facebook.com/an.nguyen/posts/123456789'],
     ['https://fb.com/share/p/1AbCdEf/', 'https://www.facebook.com/share/p/1AbCdEf/'],
     ['https://www.facebook.com/share/1AbCdEf/', 'https://www.facebook.com/share/1AbCdEf/'],
+    ['https://www.facebook.com/groups/381262060347025/permalink/1687000729773145/', 'https://www.facebook.com/groups/381262060347025/permalink/1687000729773145/'],
+    ['https://www.facebook.com/groups/123456/posts/789/', 'https://www.facebook.com/groups/123456/posts/789/'],
     ['https://www.facebook.com/permalink.php?story_fbid=pfbid01&id=100012345', 'https://www.facebook.com/permalink.php?story_fbid=pfbid01&id=100012345'],
     ['https://www.facebook.com/photo/?fbid=12345&set=a.1', 'https://www.facebook.com/photo/?fbid=12345&set=a.1'],
     ['https://www.facebook.com/watch/?v=987654', 'https://www.facebook.com/watch/?v=987654'],
@@ -111,7 +116,7 @@ test('AC3: validatePostUrl nhận đúng các dạng link bài viết cá nhân 
     ['https://www.facebook.com/an.nguyen', 'profile'],
     ['https://www.facebook.com/profile.php?id=100012345', 'profile'],
     ['https://www.facebook.com/people/Nguyen-An/100012345/', 'profile'],
-    ['https://www.facebook.com/groups/123456/posts/789/', 'group'],
+    ['https://www.facebook.com/groups/123456/', 'group'],
     ['https://www.facebook.com/share/g/1AbCdEf/', 'group'],
     ['https://www.facebook.com/stories/123456/', 'story'],
     ['https://fb.watch/abc/', 'short-domain'],
@@ -123,7 +128,13 @@ test('AC3: validatePostUrl nhận đúng các dạng link bài viết cá nhân 
     assert.equal(r.subreason, sub, inp);
   }
 
-  // Mock URL chỉ cho phép khi gọi từ localhost, bị chặn khi gọi từ GitHub Pages
-  assert.equal(bg.validatePostUrl('http://127.0.0.1:5179/test/mock-facebook.html', 'http://127.0.0.1:5179/').ok, true);
-  assert.equal(bg.validatePostUrl('http://127.0.0.1:5179/test/mock-facebook.html', prod).ok, false);
+  assert.deepEqual(bg.classifyRedirectedFacebookUrl('https://www.facebook.com/login/?next=...', false), {
+    code: 'POST_UNAVAILABLE',
+    subreason: 'login-wall'
+  });
+  assert.equal(bg.classifyRedirectedFacebookUrl('https://www.facebook.com/groups/381262060347025/permalink/1687000729773145/', false), null);
+  assert.deepEqual(bg.classifyRedirectedFacebookUrl('https://www.facebook.com/groups/381262060347025/', false), {
+    code: 'INVALID_POST_URL',
+    subreason: 'group'
+  });
 });

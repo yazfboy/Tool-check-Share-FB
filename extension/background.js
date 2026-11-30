@@ -1,11 +1,11 @@
 /*
- * background.js — điều phối mở bài viết Facebook, theo dõi tiến độ, huỷ quét và đóng tab.
- * Không đọc/lưu/gửi cookie hay token; chỉ nhận lệnh từ đúng trang Điểm danh share.
+ * background.js — điều phối mở bài viết Facebook trong CỬA SỔ ẨN DANH (không đăng nhập),
+ * theo dõi tiến độ, huỷ quét và đảm bảo đóng sạch cửa sổ ẩn danh trong mọi trường hợp.
  */
 'use strict';
 
-var DEFAULT_SCAN_TIMEOUT_MS = 8 * 60 * 1000;
-var PAGE_LOAD_TIMEOUT_MS = 30 * 1000;
+var DEFAULT_SCAN_TIMEOUT_MS = 25 * 60 * 1000;
+var PAGE_LOAD_TIMEOUT_MS = 35 * 1000;
 
 var BLOCKED_ROOT_SEGMENTS = new Set([
   'events', 'event', 'pages', 'pg', 'page', 'marketplace', 'gaming', 'games',
@@ -76,7 +76,7 @@ function safeDec(s) {
 }
 
 /**
- * Kiểm tra và chuẩn hoá link bài viết trước khi mở tab.
+ * Kiểm tra và chuẩn hoá link bài viết trước khi mở cửa sổ ẩn danh.
  * Trả { ok: true, openUrl, displayUrl } hoặc { ok: false, code: 'INVALID_POST_URL', subreason }.
  */
 function validatePostUrl(rawInput, senderUrl) {
@@ -123,9 +123,6 @@ function validatePostUrl(rawInput, senderUrl) {
   var s2 = segs[2] ? segs[2].toLowerCase() : '';
   var s3 = segs[3] ? segs[3].toLowerCase() : '';
 
-  if (s0 === 'groups') {
-    return { ok: false, code: 'INVALID_POST_URL', subreason: 'group' };
-  }
   if (s0 === 'stories') {
     return { ok: false, code: 'INVALID_POST_URL', subreason: 'story' };
   }
@@ -135,7 +132,13 @@ function validatePostUrl(rawInput, senderUrl) {
 
   var isValidPost = false;
 
-  if (s0 === 'share') {
+  if (s0 === 'groups') {
+    if ((segs.length >= 4 && (s2 === 'posts' || s2 === 'permalink')) || u.searchParams.get('multi_permalinks')) {
+      isValidPost = true;
+    } else {
+      return { ok: false, code: 'INVALID_POST_URL', subreason: 'group' };
+    }
+  } else if (s0 === 'share') {
     if (s1 === 'g') {
       return { ok: false, code: 'INVALID_POST_URL', subreason: 'group' };
     }
@@ -192,10 +195,12 @@ function classifyRedirectedFacebookUrl(rawUrl, isMock) {
   var u;
   try { u = new URL(rawUrl); } catch (e) { return null; }
   var p = u.pathname.toLowerCase();
+  // Ở chế độ ẩn danh không đăng nhập, nếu Facebook đẩy hẳn sang trang /login nghĩa là bài không công khai.
   if (/^\/(login|login\.php|checkpoint|recover|reg\b|r\.php)/i.test(p)) {
-    return { code: 'NOT_LOGGED_IN' };
+    return { code: 'POST_UNAVAILABLE', subreason: 'login-wall' };
   }
-  if (/^\/groups(\/|$)/i.test(p)) {
+  var segs = p.split('/').filter(Boolean);
+  if (segs[0] === 'groups' && segs.length < 4 && !u.searchParams.get('multi_permalinks')) {
     return { code: 'INVALID_POST_URL', subreason: 'group' };
   }
   return null;
@@ -205,8 +210,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
   var currentJob = null;
   var jobSeq = 0;
 
-  // Sau khi mới cài hoặc tải lại tiện ích, nhúng ngay bridge.js vào tab web điểm danh đang mở sẵn để dùng ngay không cần F5.
-  chrome.runtime.onInstalled.addListener(function () {
+  function injectBridgeIntoOpenWebTabs() {
     if (!chrome.tabs || !chrome.scripting) return;
     chrome.tabs.query({
       url: [
@@ -217,11 +221,15 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     }, function (tabs) {
       if (chrome.runtime.lastError || !tabs) return;
       tabs.forEach(function (t) {
-        if (!t.id || !isAllowedWebUrl(t.url || '')) return;
+        if (!t.id || t.incognito || !isAllowedWebUrl(t.url || '')) return;
         chrome.scripting.executeScript({ target: { tabId: t.id }, files: ['bridge.js'] }).catch(function () {});
       });
     });
-  });
+  }
+
+  // Nhúng lại bridge.js ngay khi mới cài HOẶC khi người dùng vừa bật công tắc "Cho phép ở chế độ ẩn danh" (service worker khởi động lại).
+  chrome.runtime.onInstalled.addListener(injectBridgeIntoOpenWebTabs);
+  injectBridgeIntoOpenWebTabs();
 
   if (chrome.runtime.onMessageExternal) {
     chrome.runtime.onMessageExternal.addListener(function (_msg, _sender, sendResponse) {
@@ -242,6 +250,23 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     return isAllowedWebUrl(sender.url || '');
   }
 
+  function checkIncognitoAllowed() {
+    return new Promise(function (resolve) {
+      if (!chrome.extension || typeof chrome.extension.isAllowedIncognitoAccess !== 'function') {
+        resolve(false);
+        return;
+      }
+      try {
+        chrome.extension.isAllowedIncognitoAccess(function (allowed) {
+          if (chrome.runtime.lastError) { resolve(false); return; }
+          resolve(!!allowed);
+        });
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
   function sendToWeb(job, payload) {
     if (!job || !job.webTabId) return;
     try {
@@ -258,28 +283,38 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     if (job.injectTimer) { clearTimeout(job.injectTimer); job.injectTimer = null; }
   }
 
-  function closeFbTab(job) {
+  function closeFbWindow(job) {
     if (!job) return Promise.resolve();
     var tabId = job.fbTabId;
     var winId = job.fbWindowId;
     job.fbTabId = null;
     job.fbWindowId = null;
-    if (!tabId) return Promise.resolve();
     return new Promise(function (resolve) {
-      try {
-        chrome.tabs.remove(tabId, function () {
-          void chrome.runtime.lastError;
-          if (winId && chrome.windows) {
-            chrome.windows.remove(winId, function () {
-              void chrome.runtime.lastError;
-              resolve();
-            });
-          } else {
+      var removeTabFallback = function () {
+        if (!tabId) { resolve(); return; }
+        try {
+          chrome.tabs.remove(tabId, function () {
+            void chrome.runtime.lastError;
             resolve();
-          }
-        });
-      } catch (e) {
-        resolve();
+          });
+        } catch (e) {
+          resolve();
+        }
+      };
+      if (winId && chrome.windows && chrome.windows.remove) {
+        try {
+          chrome.windows.remove(winId, function () {
+            if (chrome.runtime.lastError) {
+              removeTabFallback();
+              return;
+            }
+            resolve();
+          });
+        } catch (e) {
+          removeTabFallback();
+        }
+      } else {
+        removeTabFallback();
       }
     });
   }
@@ -289,7 +324,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     job.done = true;
     clearJobTimers(job);
     if (currentJob === job) currentJob = null;
-    closeFbTab(job).then(function () {
+    closeFbWindow(job).then(function () {
       sendToWeb(job, Object.assign({ type: 'SCAN_RESULT', ok: false, code: code }, extra || {}));
     });
   }
@@ -299,35 +334,39 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     job.done = true;
     clearJobTimers(job);
     if (currentJob === job) currentJob = null;
-    closeFbTab(job).then(function () {
+    closeFbWindow(job).then(function () {
       sendToWeb(job, Object.assign({ type: 'SCAN_RESULT', ok: true }, data));
     });
   }
 
-  function openScanTarget(openUrl, options) {
-    var useTab = !!(options && options.useTab) || !chrome.windows || !chrome.windows.create;
-    if (!useTab) {
-      return new Promise(function (resolve) {
-        chrome.windows.create({
-          url: openUrl,
-          type: 'popup',
-          width: 820,
-          height: 700,
-          focused: true
-        }, function (win) {
-          if (chrome.runtime.lastError || !win || !win.tabs || !win.tabs[0]) {
-            chrome.tabs.create({ url: openUrl, active: true }, function (tab) {
-              resolve({ tab: tab || null, windowId: null, err: chrome.runtime.lastError });
-            });
-            return;
-          }
-          resolve({ tab: win.tabs[0], windowId: win.id || null, err: null });
-        });
-      });
-    }
+  // CHỈ mở cửa sổ ẩn danh; tuyệt đối không chuyển sang mở tab thường khi lỗi (ràng buộc Phase 4).
+  function openIncognitoScanWindow(openUrl) {
     return new Promise(function (resolve) {
-      chrome.tabs.create({ url: openUrl, active: true }, function (tab) {
-        resolve({ tab: tab || null, windowId: null, err: chrome.runtime.lastError });
+      if (!chrome.windows || !chrome.windows.create) {
+        resolve({ tab: null, windowId: null, err: 'Trình duyệt không hỗ trợ mở cửa sổ ẩn danh.' });
+        return;
+      }
+      chrome.windows.create({
+        url: openUrl,
+        incognito: true,
+        type: 'popup',
+        width: 960,
+        height: 760,
+        focused: true
+      }, function (win) {
+        var lastErr = chrome.runtime.lastError;
+        if (lastErr || !win) {
+          resolve({ tab: null, windowId: null, err: (lastErr && lastErr.message) || 'Không tạo được cửa sổ ẩn danh.' });
+          return;
+        }
+        if (!win.incognito || !win.tabs || !win.tabs[0]) {
+          if (win.id) {
+            chrome.windows.remove(win.id, function () { void chrome.runtime.lastError; });
+          }
+          resolve({ tab: null, windowId: null, err: 'Cửa sổ tạo ra không ở chế độ ẩn danh.' });
+          return;
+        }
+        resolve({ tab: win.tabs[0], windowId: win.id || null, err: null });
       });
     });
   }
@@ -339,13 +378,17 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       if (job.done || !job.fbTabId) return;
       chrome.tabs.get(job.fbTabId, function (tab) {
         if (chrome.runtime.lastError || !tab || job.done) return;
+        if (!tab.incognito) {
+          finishJobWithError(job, 'INCOGNITO_NOT_ALLOWED');
+          return;
+        }
         var redir = classifyRedirectedFacebookUrl(tab.url || '', job.isMock);
         if (redir) {
           finishJobWithError(job, redir.code, { subreason: redir.subreason || '' });
           return;
         }
         if (tab.status !== 'complete') return;
-        if (job.injections >= 4) {
+        if (job.injections >= 5) {
           finishJobWithError(job, 'POST_UNAVAILABLE');
           return;
         }
@@ -357,7 +400,12 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
         }, function () {
           if (chrome.runtime.lastError) {
             if (job.done) return;
-            finishJobWithError(job, 'POST_UNAVAILABLE', { detail: chrome.runtime.lastError.message || '' });
+            var errMsg = chrome.runtime.lastError.message || '';
+            if (/incognito/i.test(errMsg)) {
+              finishJobWithError(job, 'INCOGNITO_NOT_ALLOWED', { detail: errMsg });
+            } else {
+              finishJobWithError(job, 'POST_UNAVAILABLE', { detail: errMsg });
+            }
             return;
           }
           chrome.tabs.sendMessage(job.fbTabId, {
@@ -377,12 +425,11 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
 
   chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
     if (currentJob && !currentJob.done && tabId === currentJob.webTabId && changeInfo.status === 'loading') {
-      // Trang Điểm danh bị tải lại hoặc điều hướng đi nơi khác -> tự đóng tab Facebook đang quét dở.
       var orphan = currentJob;
       orphan.done = true;
       clearJobTimers(orphan);
       currentJob = null;
-      closeFbTab(orphan);
+      closeFbWindow(orphan);
       return;
     }
     if (!currentJob || currentJob.done || tabId !== currentJob.fbTabId) return;
@@ -404,24 +451,37 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       orphan.done = true;
       clearJobTimers(orphan);
       currentJob = null;
-      closeFbTab(orphan);
+      closeFbWindow(orphan);
       return;
     }
     if (tabId === currentJob.fbTabId) {
       var job = currentJob;
       job.done = true;
-      job.fbTabId = null;
+      clearJobTimers(job);
+      currentJob = null;
+      closeFbWindow(job).then(function () {
+        sendToWeb(job, { type: 'SCAN_TAB_CLOSED' });
+      });
+    }
+  });
+
+  if (chrome.windows && chrome.windows.onRemoved) {
+    chrome.windows.onRemoved.addListener(function (windowId) {
+      if (!currentJob || currentJob.done || windowId !== currentJob.fbWindowId) return;
+      var job = currentJob;
+      job.done = true;
       job.fbWindowId = null;
+      job.fbTabId = null;
       clearJobTimers(job);
       currentJob = null;
       sendToWeb(job, { type: 'SCAN_TAB_CLOSED' });
-    }
-  });
+    });
+  }
 
   chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || typeof msg.type !== 'string') return false;
 
-    // Bản tin từ fb-scan.js chạy trong tab Facebook do tiện ích vừa mở
+    // Bản tin từ fb-scan.js chạy trong cửa sổ ẩn danh do tiện ích vừa mở
     if (msg.type === 'FB_SCAN_PROGRESS' || msg.type === 'FB_SCAN_DONE') {
       if (!currentJob || currentJob.done || !sender.tab || sender.tab.id !== currentJob.fbTabId) {
         sendResponse({ ok: false });
@@ -469,12 +529,15 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     }
 
     if (msg.type === 'PING') {
-      sendResponse({
-        ok: true,
-        version: chrome.runtime.getManifest().version || '1.0.0',
-        busy: !!(currentJob && !currentJob.done)
+      checkIncognitoAllowed().then(function (allowed) {
+        sendResponse({
+          ok: true,
+          version: chrome.runtime.getManifest().version || '1.1.0',
+          incognitoAllowed: allowed,
+          busy: !!(currentJob && !currentJob.done)
+        });
       });
-      return false;
+      return true;
     }
 
     if (msg.type === 'CANCEL_SCAN') {
@@ -486,91 +549,103 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       cancelledJob.done = true;
       clearJobTimers(cancelledJob);
       currentJob = null;
-      closeFbTab(cancelledJob).then(function () {
+      closeFbWindow(cancelledJob).then(function () {
         sendResponse({ ok: true, cancelled: true });
       });
       return true;
     }
 
     if (msg.type === 'START_SCAN') {
-      if (currentJob && !currentJob.done) {
-        if (currentJob.webTabId !== sender.tab.id) {
+      checkIncognitoAllowed().then(function (allowed) {
+        if (!allowed) {
           sendResponse({
             ok: false,
-            code: 'BUSY',
-            message: 'Tiện ích đang quét một bài viết khác. Hãy chờ xong hoặc bấm Huỷ ở tab đang quét.'
+            code: 'INCOGNITO_NOT_ALLOWED'
           });
-          return false;
+          return;
         }
-        var old = currentJob;
-        old.done = true;
-        clearJobTimers(old);
-        currentJob = null;
-        closeFbTab(old);
-      }
 
-      var check = validatePostUrl(msg.postUrl, sender.url);
-      if (!check.ok) {
-        sendResponse({ ok: false, code: check.code, subreason: check.subreason || '' });
-        return false;
-      }
-
-      var opts = msg.options && typeof msg.options === 'object' ? msg.options : {};
-      var maxScanMs = typeof opts.timeoutMs === 'number'
-        ? Math.max(1200, Math.min(opts.timeoutMs, 15 * 60 * 1000))
-        : DEFAULT_SCAN_TIMEOUT_MS;
-      var loadWaitMs = Math.min(PAGE_LOAD_TIMEOUT_MS, maxScanMs);
-
-      var job = {
-        jobId: 'scan-' + (++jobSeq) + '-' + Date.now(),
-        webTabId: sender.tab.id,
-        fbTabId: null,
-        fbWindowId: null,
-        openUrl: check.openUrl,
-        displayUrl: check.displayUrl,
-        isMock: !!check.isMock,
-        options: opts,
-        maxScanMs: maxScanMs,
-        startedAt: Date.now(),
-        stage: 'opening_post',
-        seenCount: 0,
-        injections: 0,
-        loadTimer: null,
-        overallTimer: null,
-        injectTimer: null,
-        done: false
-      };
-      currentJob = job;
-
-      job.overallTimer = setTimeout(function () {
-        finishJobWithError(job, 'TIMEOUT');
-      }, maxScanMs + 2000);
-
-      job.loadTimer = setTimeout(function () {
-        finishJobWithError(job, 'TIMEOUT');
-      }, loadWaitMs);
-
-      openScanTarget(job.openUrl, opts).then(function (opened) {
-        if (job.done) {
-          if (opened.tab && opened.tab.id) {
-            chrome.tabs.remove(opened.tab.id, function () { void chrome.runtime.lastError; });
+        if (currentJob && !currentJob.done) {
+          if (currentJob.webTabId !== sender.tab.id) {
+            sendResponse({
+              ok: false,
+              code: 'BUSY',
+              message: 'Tiện ích đang quét một bài viết khác. Hãy chờ xong hoặc bấm Huỷ ở tab đang quét.'
+            });
+            return;
           }
-          return;
+          var old = currentJob;
+          old.done = true;
+          clearJobTimers(old);
+          currentJob = null;
+          closeFbWindow(old);
         }
-        if (!opened.tab || !opened.tab.id) {
-          finishJobWithError(job, 'POST_UNAVAILABLE', { detail: opened.err ? opened.err.message : '' });
-          return;
-        }
-        job.fbTabId = opened.tab.id;
-        job.fbWindowId = opened.windowId;
-        sendToWeb(job, { type: 'SCAN_PROGRESS', stage: 'opening_post', seenCount: 0 });
-        if (opened.tab.status === 'complete') {
-          tryInjectScanner(job);
-        }
-      });
 
-      sendResponse({ ok: true, jobId: job.jobId, stage: 'opening_post' });
-      return false;
+        var check = validatePostUrl(msg.postUrl, sender.url);
+        if (!check.ok) {
+          sendResponse({ ok: false, code: check.code, subreason: check.subreason || '' });
+          return;
+        }
+
+        var opts = msg.options && typeof msg.options === 'object' ? msg.options : {};
+        var maxScanMs = typeof opts.timeoutMs === 'number'
+          ? Math.max(1200, Math.min(opts.timeoutMs, 30 * 60 * 1000))
+          : DEFAULT_SCAN_TIMEOUT_MS;
+        var loadWaitMs = Math.min(PAGE_LOAD_TIMEOUT_MS, maxScanMs);
+
+        var job = {
+          jobId: 'scan-' + (++jobSeq) + '-' + Date.now(),
+          webTabId: sender.tab.id,
+          fbTabId: null,
+          fbWindowId: null,
+          openUrl: check.openUrl,
+          displayUrl: check.displayUrl,
+          isMock: !!check.isMock,
+          options: opts,
+          maxScanMs: maxScanMs,
+          startedAt: Date.now(),
+          stage: 'opening_post',
+          seenCount: 0,
+          injections: 0,
+          loadTimer: null,
+          overallTimer: null,
+          injectTimer: null,
+          done: false
+        };
+        currentJob = job;
+
+        job.overallTimer = setTimeout(function () {
+          finishJobWithError(job, 'TIMEOUT');
+        }, maxScanMs + 2000);
+
+        job.loadTimer = setTimeout(function () {
+          finishJobWithError(job, 'TIMEOUT');
+        }, loadWaitMs);
+
+        openIncognitoScanWindow(job.openUrl).then(function (opened) {
+          if (job.done) {
+            if (opened.windowId && chrome.windows) {
+              chrome.windows.remove(opened.windowId, function () { void chrome.runtime.lastError; });
+            } else if (opened.tab && opened.tab.id) {
+              chrome.tabs.remove(opened.tab.id, function () { void chrome.runtime.lastError; });
+            }
+            return;
+          }
+          if (!opened.tab || !opened.tab.id) {
+            finishJobWithError(job, 'INCOGNITO_OPEN_FAILED', { detail: opened.err || '' });
+            return;
+          }
+          job.fbTabId = opened.tab.id;
+          job.fbWindowId = opened.windowId;
+          sendToWeb(job, { type: 'SCAN_PROGRESS', stage: 'opening_post', seenCount: 0 });
+          if (opened.tab.status === 'complete') {
+            tryInjectScanner(job);
+          }
+        });
+
+        sendResponse({ ok: true, jobId: job.jobId, stage: 'opening_post' });
+      });
+      return true;
     }
 
     sendResponse({ ok: false, code: 'UNKNOWN_COMMAND' });

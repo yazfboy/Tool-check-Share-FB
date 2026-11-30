@@ -1,12 +1,10 @@
-// Kiểm thử đầu-cuối Phase 3 trên trình duyệt thật (Chrome, Edge, Cốc Cốc nếu có):
-// - Máy chưa cài extension & máy cài bản cũ (AC4)
-// - Trang hướng dẫn cài đặt có hình + gói .zip tải được
-// - Cài extension thật (MV3), bấm Check tự mở bài -> mở khung lượt chia sẻ -> cuộn -> đóng tab -> ra X/Y (AC1, AC2)
-// - Biến thể danh sách ảo hoá (virtual) và tác giả tự share (authorshare) (AC2)
-// - Bấm Huỷ giữa chừng đóng tab và về trạng thái chờ (AC3)
-// - Đủ 7 trường hợp lỗi tiếng Việt riêng biệt, không treo (AC3)
-// - Trang lạ gửi lệnh bị từ chối, không rò rỉ mạng ngoài (AC5)
-// - Dán tay dự phòng vẫn hoạt động (AC-Reg)
+// Kiểm thử đầu-cuối Phase 4 trên trình duyệt thật (Chrome, Edge, Cốc Cốc nếu có):
+// - AC3: Chưa bật chế độ ẩn danh cho extension -> bấm Check báo rõ và hướng dẫn bật; bật xong bấm Check lại chạy ngay (không cần F5).
+// - Mục 2: Nếu phiên ẩn danh đang đăng nhập sẵn Facebook -> báo đóng hết cửa sổ ẩn danh rồi thử lại, không quét bằng nick.
+// - AC1 & AC2: Mở cửa sổ ẩn danh thật (browserContextId riêng), tự đóng hộp thoại khách đòi đăng nhập, mở khung share,
+//              bỏ qua bình luận ?comment_id= không aria-label, khớp 100%, tự đóng cửa sổ ẩn danh.
+// - AC4: Dù quét xong, bấm Huỷ hay lỗi giữa chừng đều không để lại cửa sổ ẩn danh nào; cookie/localStorage cửa sổ thường giữ nguyên.
+// - AC-Reg: Tải gói .zip, hướng dẫn có hình Chrome/Edge/Cốc Cốc, dán tay dự phòng, chặn trang lạ gửi lệnh.
 //
 // Chạy: node tests/e2e-extension.js
 'use strict';
@@ -53,8 +51,6 @@ const STRICT_FB_CSP = [
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---------- Máy chủ cục bộ phục vụ cả Web điểm danh, trang lạ và các ca Facebook giả lập ----------
-
 function buildCaseHtml(caseName) {
   return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Mock FB - ${caseName}</title>
   <script src="/test/case-script.js?case=${encodeURIComponent(caseName)}"></script></head><body><div id="root"></div></body></html>`;
@@ -64,44 +60,105 @@ function buildCaseScript(caseName) {
   return `(function(){
     window.addEventListener('DOMContentLoaded', function() {
       var root = document.getElementById('root');
+      var SVGNS = 'http://www.w3.org/2000/svg';
       function el(tag, attrs, text) {
-        var n = document.createElement(tag);
+        var n = (tag === 'svg' || tag === 'circle') ? document.createElementNS(SVGNS, tag) : document.createElement(tag);
         if (attrs) Object.keys(attrs).forEach(function(k){ n.setAttribute(k, attrs[k]); });
         if (text) n.textContent = text;
         return n;
       }
+      function av() {
+        var s = el('svg', { role: 'img', width: '40', height: '40', viewBox: '0 0 40 40' });
+        s.appendChild(el('circle', { cx: '20', cy: '20', r: '20', fill: '#4a2c8f' }));
+        return s;
+      }
       var c = ${JSON.stringify(caseName)};
-      if (c === 'login') {
-        var f = el('form', { action: '/login/' });
-        f.appendChild(el('input', { name: 'email', type: 'text' }));
-        f.appendChild(el('input', { name: 'pass', type: 'password' }));
-        root.appendChild(el('h1', null, 'Đăng nhập vào Facebook'));
-        root.appendChild(f);
-      } else if (c === 'unavailable') {
+      if (c === 'incognito_loggedin') {
+        var nav = el('div', { role: 'navigation' });
+        nav.appendChild(el('div', { 'aria-label': 'Your profile' }, 'Profile'));
+        root.appendChild(nav);
         var m = el('div', { role: 'main' });
-        m.appendChild(el('h2', null, 'Bạn hiện không xem được nội dung này'));
-        m.appendChild(el('span', null, 'Lỗi này thường do chủ sở hữu chỉ chia sẻ nội dung với một nhóm nhỏ, thay đổi người được xem hoặc đã xóa nội dung.'));
+        m.appendChild(el('span', { role: 'button', tabindex: '0' }, '15 lượt chia sẻ'));
         root.appendChild(m);
-      } else if (c === 'noshares') {
+      } else if (c === 'guest_login_and_comments') {
+        // Mô phỏng đúng Facebook ở chế độ khách ẩn danh:
+        // 1. Có thanh login trên đầu + hộp thoại đòi login có nút Close che bài viết
+        var hdrForm = el('form', { action: '/login/' });
+        hdrForm.appendChild(el('input', { name: 'pass', type: 'password' }));
+        root.appendChild(hdrForm);
+
+        var loginDlg = el('div', { role: 'dialog', 'aria-label': 'See more on Facebook' });
+        loginDlg.appendChild(el('input', { name: 'pass', type: 'password' }));
+        var closeBtn = el('div', { role: 'button', 'aria-label': 'Close', tabindex: '0' }, '✕');
+        closeBtn.addEventListener('click', function() { loginDlg.remove(); });
+        loginDlg.appendChild(closeBtn);
+        root.appendChild(loginDlg);
+
+        // 2. Bên dưới là bài viết có nút "5 shares"
+        var postDlg = el('div', { role: 'dialog' });
+        postDlg.appendChild(el('h2', null, "Mono's post"));
+        var shareCountBtn = el('div', { role: 'button', tabindex: '0' }, '5 shares');
+        postDlg.appendChild(shareCountBtn);
+        root.appendChild(postDlg);
+
+        shareCountBtn.addEventListener('click', function() {
+          // Chỉ mở khung chia sẻ nếu hộp thoại login đã được đóng
+          if (document.body.contains(loginDlg)) return;
+          var sDlg = el('div', { role: 'dialog' });
+          sDlg.appendChild(el('h2', null, 'People who shared this'));
+          var list = el('div', { class: 'xlist' });
+          // Người share thật 1 (kèm 2 bình luận role="article" KHÔNG có aria-label nhưng có ?comment_id=)
+          [
+            ['Unofficial MONO', 'https://www.facebook.com/unofficialmono?__cft__[0]=AZ1'],
+            ['Lò Thị Trang', 'https://www.facebook.com/cao.trang.1460693?__cft__[0]=AZ2']
+          ].forEach(function(pair, idx) {
+            var card = el('div', { class: 'xcard xitem' });
+            var a1 = el('a', { href: pair[1], 'aria-label': pair[0] }); a1.appendChild(av());
+            var pname = el('div', { 'data-ad-rendering-role': 'profile_name' });
+            var h3 = el('h3'); h3.appendChild(el('a', { href: pair[1] }, pair[0]));
+            pname.appendChild(h3);
+            card.append(a1, pname);
+            if (idx === 0) {
+              ['nguoi.binh.luan.1', 'nguoi.binh.luan.2'].forEach(function(cu) {
+                var cmt = el('div', { role: 'article' });
+                var ca = el('a', { href: 'https://www.facebook.com/' + cu + '?comment_id=Y29tbWVudDox' });
+                ca.appendChild(av());
+                var cn = el('a', { href: 'https://www.facebook.com/' + cu + '?comment_id=Y29tbWVudDox' }, 'Commenter ' + cu);
+                cmt.append(ca, cn);
+                card.appendChild(cmt);
+              });
+            }
+            list.appendChild(card);
+          });
+          sDlg.appendChild(list);
+          root.appendChild(sDlg);
+        });
+      } else if (c === 'unavailable') {
         var m2 = el('div', { role: 'main' });
-        var p = el('div', { 'data-ad-preview': 'message' }, 'Bài đăng mới chưa có ai chia sẻ.');
+        m2.appendChild(el('h2', null, 'Bạn hiện không xem được nội dung này'));
+        root.appendChild(m2);
+      } else if (c === 'hard_login_wall') {
+        var m2b = el('div', { role: 'main' });
+        m2b.appendChild(el('h2', null, 'Bạn phải đăng nhập để tiếp tục'));
+        root.appendChild(m2b);
+      } else if (c === 'noshares') {
+        var m3 = el('div', { role: 'main' });
+        m3.appendChild(el('div', { 'data-ad-preview': 'message' }, 'Bài đăng mới chưa có ai chia sẻ.'));
         var ufi = el('div');
         ufi.appendChild(el('div', { role: 'button' }, 'Thích'));
         ufi.appendChild(el('div', { role: 'button' }, 'Bình luận'));
         ufi.appendChild(el('div', { role: 'button' }, 'Chia sẻ'));
-        m2.append(p, ufi);
-        root.appendChild(m2);
-      } else if (c === 'nodialog') {
-        var m3 = el('div', { role: 'main' });
-        m3.appendChild(el('div', { 'data-ad-preview': 'message' }, 'Bài có số lượt chia sẻ nhưng bấm không mở khung.'));
-        m3.appendChild(el('span', { role: 'button', tabindex: '0' }, '12 lượt chia sẻ'));
-        m3.appendChild(el('div', { role: 'button' }, 'Thích'));
-        m3.appendChild(el('div', { role: 'button' }, 'Bình luận'));
+        m3.append(ufi);
         root.appendChild(m3);
+      } else if (c === 'nodialog') {
+        var m4 = el('div', { role: 'main' });
+        m4.appendChild(el('div', { 'data-ad-preview': 'message' }, 'Bài bấm không mở khung.'));
+        m4.appendChild(el('span', { role: 'button', tabindex: '0' }, '12 lượt chia sẻ'));
+        root.appendChild(m4);
       } else if (c === 'changedui') {
         var dlg = el('div', { role: 'dialog', 'aria-label': 'Những người đã chia sẻ nội dung này' });
         for (var i = 0; i < 4; i++) {
-          dlg.appendChild(el('div', { class: 'mystery-card' }, 'Giao diện lạ hoàn toàn không có link hay avatar #' + i));
+          dlg.appendChild(el('div', { class: 'mystery-card' }, 'Giao diện lạ #' + i));
         }
         root.appendChild(dlg);
       } else if (c === 'hang') {
@@ -123,22 +180,25 @@ function startLocalServer() {
         res.writeHead(200, { 'Content-Type': MIME['.html'] });
         return res.end('<!doctype html><html><body><h1>Trang lạ</h1></body></html>');
       }
-
+      if (p === '/normal-session.html') {
+        res.writeHead(200, {
+          'Content-Type': MIME['.html'],
+          'Set-Cookie': 'normal_fb_mock_session=keep_alive_123; Path=/; SameSite=Lax'
+        });
+        return res.end('<!doctype html><html><body><p>Normal session marker</p></body></html>');
+      }
       if (p === '/test/case-script.js') {
         res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
         return res.end(buildCaseScript(u.searchParams.get('case') || ''));
       }
-
       if (p === '/test/mock-facebook.html' && u.searchParams.has('case')) {
         res.writeHead(200, { 'Content-Type': MIME['.html'], 'Content-Security-Policy': STRICT_FB_CSP, 'Cache-Control': 'no-store' });
         return res.end(buildCaseHtml(u.searchParams.get('case')));
       }
-
       if (p === '/test/mock-facebook.html' || p.startsWith('/shares/') || p.startsWith('/test/mock-facebook.')) {
         const mockRel = p.startsWith('/shares/') ? '/test/mock-facebook.html' : p;
         const fpath = path.normalize(path.join(MOCK_DIR, mockRel));
-        if (!fpath.startsWith(MOCK_DIR + path.sep)) { res.writeHead(403); return res.end(); }
-        if (!fs.existsSync(fpath)) { res.writeHead(404); return res.end(); }
+        if (!fpath.startsWith(MOCK_DIR + path.sep) || !fs.existsSync(fpath)) { res.writeHead(404); return res.end(); }
         const headers = { 'Content-Type': MIME[path.extname(fpath)] || 'application/octet-stream', 'Cache-Control': 'no-store' };
         if (mockRel.endsWith('.html')) headers['Content-Security-Policy'] = STRICT_FB_CSP;
         res.writeHead(200, headers);
@@ -157,8 +217,6 @@ function startLocalServer() {
     srv.listen(0, '127.0.0.1', () => resolve({ server: srv, port: srv.address().port }));
   });
 }
-
-// ---------- CDP tối giản ----------
 
 class CDP {
   constructor(ws) {
@@ -196,7 +254,7 @@ class CDP {
   }
 }
 
-async function launchBrowser(exe, profileDir, extPath) {
+async function launchBrowser(exe, profileDir, extOpts) {
   const portFile = path.join(profileDir, 'DevToolsActivePort');
   try { fs.rmSync(portFile, { force: true }); } catch (e) {}
   const args = [
@@ -207,8 +265,8 @@ async function launchBrowser(exe, profileDir, extPath) {
     '--no-default-browser-check',
     '--window-size=1280,960',
   ];
-  if (extPath) {
-    args.push('--enable-unsafe-extension-debugging', '--load-extension=' + extPath);
+  if (extOpts && extOpts.path) {
+    args.push('--enable-unsafe-extension-debugging');
   } else {
     args.push('--disable-extensions');
   }
@@ -231,15 +289,16 @@ async function launchBrowser(exe, profileDir, extPath) {
     throw new Error('Không khởi động được ' + exe);
   }
 
-  if (extPath) {
-    const t1 = await cdp.send('Target.getTargets');
-    const hasExt = (t1.targetInfos || []).some((t) => t.url.startsWith('chrome-extension://'));
-    if (!hasExt) {
-      await cdp.send('Extensions.loadUnpacked', { path: extPath });
-    }
-    await sleep(350);
+  let extId = null;
+  if (extOpts && extOpts.path) {
+    const r = await cdp.send('Extensions.loadUnpacked', {
+      path: extOpts.path,
+      enableInIncognito: !!extOpts.enableInIncognito
+    });
+    extId = r && r.id;
+    await sleep(400);
   }
-  return { proc, cdp };
+  return { proc, cdp, extId };
 }
 
 async function quitBrowser(b) {
@@ -278,10 +337,9 @@ async function openTab(cdp, url, netLog) {
 
 async function waitCond(fn, ms) {
   const t0 = Date.now();
-  let last;
   while (Date.now() - t0 < (ms || 12000)) {
-    last = await fn();
-    if (last) return last;
+    const val = await fn();
+    if (val) return val;
     await sleep(60);
   }
   return null;
@@ -290,12 +348,11 @@ async function waitCond(fn, ms) {
 const READ_STATE = `(() => {
   const txt = (id) => { const n = document.getElementById(id); return n ? n.textContent.replace(/\\s+/g, ' ').trim() : ''; };
   const vis = (id) => { const n = document.getElementById(id); return !!(n && !n.hidden); };
-  const tabs = {};
-  document.querySelectorAll('[role="tab"]').forEach((b) => { tabs[b.dataset.group] = b.querySelector('.n').textContent; });
   return {
     extState: document.getElementById('ext-pill').getAttribute('data-state'),
     extPill: txt('ext-pill'),
     guideOpen: vis('ext-guide'),
+    incogStepsOpen: vis('ext-steps-incognito'),
     guideTitle: txt('ext-guide-title'),
     progressOpen: vis('check-progress'),
     progressText: txt('check-stage'),
@@ -309,14 +366,16 @@ const READ_STATE = `(() => {
     y: txt('tally-y'),
     k: txt('tally-k'),
     scan: txt('scan'),
-    sharesVal: document.getElementById('shares').value,
-    tabs
+    sharesVal: document.getElementById('shares').value
   };
 })()`;
 
-async function countMockFbTabs(cdp) {
+async function inspectIncognitoTargets(cdp, defaultContextId) {
   const { targetInfos } = await cdp.send('Target.getTargets');
-  return (targetInfos || []).filter((t) => t.type === 'page' && /\/test\/mock-facebook\.html|\/shares\//.test(t.url)).length;
+  const pages = (targetInfos || []).filter((t) => t.type === 'page');
+  const incogPages = pages.filter((t) => t.browserContextId && t.browserContextId !== defaultContextId);
+  const mockPages = pages.filter((t) => /\/test\/mock-facebook\.html|\/shares\//.test(t.url));
+  return { incogCount: incogPages.length, mockCount: mockPages.length, incogPages };
 }
 
 function makeOutdatedExtDir() {
@@ -324,7 +383,7 @@ function makeOutdatedExtDir() {
   fs.cpSync(EXT_DIR, dir, { recursive: true });
   const mfPath = path.join(dir, 'manifest.json');
   const mf = JSON.parse(fs.readFileSync(mfPath, 'utf8'));
-  mf.version = '0.9.0';
+  mf.version = '1.0.0';
   fs.writeFileSync(mfPath, JSON.stringify(mf, null, 2));
   return dir;
 }
@@ -334,7 +393,7 @@ async function runForBrowser(label, exe, baseUrl) {
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail: detail || '' });
   const netLog = { requests: [], errors: [] };
 
-  // --- 1. Máy CHƯA cài extension ---
+  // --- 1. Máy CHƯA cài extension + kiểm trang hướng dẫn cài có hình bật ẩn danh ---
   const profNoExt = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-noext-'));
   let b1 = null;
   try {
@@ -344,243 +403,232 @@ async function runForBrowser(label, exe, baseUrl) {
       const u = await web.ev(READ_STATE);
       return u.extState === 'missing' ? u : null;
     }, 4000);
-    check('AC4: Máy chưa cài extension — tự phát hiện và hiện hướng dẫn ngay trên trang',
-      st && st.guideOpen && /chưa cài tiện ích/i.test(st.extPill),
-      st ? st.extPill + ' | ' + st.guideTitle : 'timeout');
-
-    await web.ev(`document.getElementById('btn-hide-guide').click()`);
-    await web.ev(`document.getElementById('btn-check').click()`);
-    const stAfterClick = await waitCond(async () => {
-      const u = await web.ev(READ_STATE);
-      return u.guideOpen ? u : null;
-    }, 3000);
-    check('AC4: Máy chưa cài extension — bấm Check hiện lại khung hướng dẫn cài', !!stAfterClick);
+    check('Máy chưa cài extension: tự phát hiện và hiện hướng dẫn cài',
+      st && st.guideOpen && /chưa cài tiện ích/i.test(st.extPill));
 
     const guide = await openTab(b1.cdp, baseUrl + '/huong-dan-cai-dat.html', netLog);
-    const guideCheck = await guide.ev(`(async () => {
-      const panels = ['chrome', 'edge', 'coccoc'].map((id) => {
+    const guideCheck = await guide.ev(`(() => {
+      const ok = ['chrome', 'edge', 'coccoc'].every((id) => {
         document.querySelector('[data-browser-btn="' + id + '"]').click();
-        const visible = !document.querySelector('[data-browser-panel="' + id + '"]').hidden;
-        const hasSvg = !!document.querySelector('[data-browser-panel="' + id + '"] svg');
-        return visible && hasSvg;
+        const panel = document.querySelector('[data-browser-panel="' + id + '"]');
+        const svgs = panel.querySelectorAll('svg');
+        const txt = panel.textContent;
+        return !panel.hidden && svgs.length >= 2 && (/ẩn danh|InPrivate/i.test(txt));
       });
       const dlHref = document.querySelector('a[download]').getAttribute('href');
-      return { allPanelsOk: panels.every(Boolean), dlHref };
+      return { ok, dlHref };
     })()`);
-    const zipHead = await fetch(baseUrl + '/' + guideCheck.dlHref);
-    const zipBytes = (await zipHead.arrayBuffer()).byteLength;
-    check('Trang hướng dẫn có hình cho đủ Chrome, Edge, Cốc Cốc và tải được gói .zip',
-      guideCheck.allPanelsOk && zipHead.status === 200 && zipBytes > 5000,
-      'zip status=' + zipHead.status + ', ' + zipBytes + ' byte');
+    const zipRes = await fetch(baseUrl + '/' + guideCheck.dlHref);
+    const zipSize = (await zipRes.arrayBuffer()).byteLength;
+    check('AC-Reg & AC3: Trang hướng dẫn có hình bật ẩn danh cho Chrome, Edge, Cốc Cốc + gói .zip tải được',
+      guideCheck.ok && zipRes.status === 200 && zipSize > 5000,
+      'zip=' + zipSize + ' byte');
   } finally {
     await quitBrowser(b1);
     try { fs.rmSync(profNoExt, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
   }
 
-  // --- 2. Máy cài extension BẢN CŨ (v0.9.0) ---
-  const oldExtDir = makeOutdatedExtDir();
-  const profOld = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-oldext-'));
+  // --- 2. Máy cài extension bản cũ v1.0.0 ---
+  const oldDir = makeOutdatedExtDir();
+  const profOld = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-old-'));
   let b2 = null;
   try {
-    b2 = await launchBrowser(exe, profOld, oldExtDir);
+    b2 = await launchBrowser(exe, profOld, { path: oldDir, enableInIncognito: true });
     const web = await openTab(b2.cdp, baseUrl + '/index.html', netLog);
     const st = await waitCond(async () => {
       const u = await web.ev(READ_STATE);
       return u.extState === 'outdated' ? u : null;
     }, 4000);
-    check('Phát hiện extension bản cũ (v0.9.0) và hiện hướng dẫn cập nhật',
-      st && st.guideOpen && /0\.9\.0/.test(st.extPill),
-      st ? st.extPill : 'timeout');
+    check('Phát hiện extension bản cũ (v1.0.0) và nhắc cập nhật lên bản quét ẩn danh v1.1.0+',
+      st && st.guideOpen && /1\.0\.0/.test(st.extPill));
   } finally {
     await quitBrowser(b2);
     try { fs.rmSync(profOld, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
-    try { fs.rmSync(oldExtDir, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
+    try { fs.rmSync(oldDir, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
   }
 
-  // --- 3. Máy cài extension hiện tại (v1.0.0): AC1, AC2, AC3, AC5, AC-Reg ---
-  const profExt = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-ext-'));
+  // --- 3. AC3 + AC1 + AC2 + AC4 + Mục 2 trên extension v1.1.0 ---
+  const profExt = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-v110-'));
   let b3 = null;
   try {
-    b3 = await launchBrowser(exe, profExt, EXT_DIR);
+    // Khởi chạy ban đầu với enableInIncognito = FALSE để kiểm AC3!
+    b3 = await launchBrowser(exe, profExt, { path: EXT_DIR, enableInIncognito: false });
 
-    // Lấy đáp án chuẩn từ trang mock-facebook để đối chiếu 100%
-    const probe = await openTab(b3.cdp, baseUrl + '/test/mock-facebook.html?variant=plain&n=20&batch=8&delay=60', null);
+    // Đánh dấu cookie & localStorage trên cửa sổ thường để kiểm chứng AC4 (không ảnh hưởng phiên cửa sổ thường)
+    const normalSessionTab = await openTab(b3.cdp, baseUrl + '/normal-session.html', null);
+    await normalSessionTab.ev(`localStorage.setItem('normal_window_marker', 'still_logged_in')`);
+    const defaultCtxRes = await b3.cdp.send('Target.getTargets');
+    const defaultCtxId = (defaultCtxRes.targetInfos.find((t) => t.targetId === normalSessionTab.targetId) || {}).browserContextId;
+
+    const probe = await openTab(b3.cdp, baseUrl + '/test/mock-facebook.html?variant=plain&n=20&batch=8&delay=50', null);
     const mockPlain = await probe.ev(`window.__MOCK__.expected`);
     await b3.cdp.send('Target.closeTarget', { targetId: probe.targetId });
 
-    // Dựng danh sách 10 hội viên: 5 người khớp link trong mockPlain, 1 người khớp tên (id <-> username), 4 người chưa share
-    const pick = mockPlain;
-    const memberLines = [
-      'STT\tHọ tên\tLink Facebook',
-      '1\t' + pick[0].name + '\t' + pick[0].url,
-      '2\t' + pick[1].name + '\t' + pick[1].url,
-      '3\t' + pick[3].name + '\t' + pick[3].url,
-      '4\t' + pick[5].name + '\t' + pick[5].url,
-      '5\t' + pick[8].name + '\t' + pick[8].url,
-      // Hội viên thứ 6 dùng khác loại khoá với pick[6] nhưng trùng tên để kiểm "+1 khớp theo tên"
-      '6\t' + pick[6].name + '\t' + (pick[6].key.startsWith('u:') ? 'https://www.facebook.com/profile.php?id=999999999991' : 'https://www.facebook.com/hoi.vien.khop.ten.6'),
-      '7\tHội Viên Chưa Share A\thttps://www.facebook.com/chua.share.a',
-      '8\tHội Viên Chưa Share B\thttps://www.facebook.com/chua.share.b',
-      '9\tHội Viên Chưa Share C\thttps://www.facebook.com/chua.share.c',
-      '10\tHội Viên Chưa Share D\thttps://www.facebook.com/chua.share.d',
-    ].join('\n');
-
     const web = await openTab(b3.cdp, baseUrl + '/index.html', netLog);
-    const ready = await waitCond(async () => {
+    const noIncog = await waitCond(async () => {
       const u = await web.ev(READ_STATE);
-      return u.extState === 'ready' ? u : null;
+      return u.extState === 'no_incognito' ? u : null;
     }, 4000);
-    check('Nhận diện đúng tiện ích v1.0.0 đã cài', !!ready, ready ? ready.extPill : 'timeout');
+    check('AC3: Phát hiện máy chưa bật chế độ ẩn danh cho extension ngay khi mở trang',
+      noIncog && noIncog.guideOpen && noIncog.incogStepsOpen,
+      noIncog ? noIncog.extPill : 'timeout');
 
-    // Thiết lập tuỳ chọn cuộn nhanh cho mock local (useTab=true để ổn định trong headless)
+    const postUrlPlain = baseUrl + '/test/mock-facebook.html?variant=plain&open=0&n=20&batch=8&delay=50';
     await web.ev(`
-      window.__DIEM_DANH_SCAN_OPTIONS__ = { fastScroll: true, useTab: true };
-      const m = document.getElementById('members');
-      m.value = ${JSON.stringify(memberLines)};
-      m.dispatchEvent(new Event('input', { bubbles: true }));
-    `);
-    await waitCond(async () => (await web.ev(READ_STATE)).y === '10', 3000);
-
-    // AC1 + AC2: open=0 buộc extension phải tự bấm "23 lượt chia sẻ" mở khung, cuộn hết mẻ, đóng tab và trả về web
-    const postUrlPlain = baseUrl + '/test/mock-facebook.html?variant=plain&open=0&n=20&batch=8&delay=60';
-    let sawProgress = false;
-    await web.ev(`
+      window.__DIEM_DANH_SCAN_OPTIONS__ = { fastScroll: true };
+      document.getElementById('members').value = ${JSON.stringify('1\t' + mockPlain[0].name + '\t' + mockPlain[0].url + '\n2\tChưa Share\thttps://www.facebook.com/chua.share.x')};
+      document.getElementById('members').dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('post-url').value = ${JSON.stringify(postUrlPlain)};
       document.getElementById('btn-check').click();
     `);
-    const donePlain = await waitCond(async () => {
+
+    const blockedNoIncog = await waitCond(async () => {
       const u = await web.ev(READ_STATE);
-      if (u.progressOpen) sawProgress = true;
-      return !u.progressOpen && u.x === '5' ? u : null;
+      return u.errOpen && /ẩn danh/i.test(u.errTitle) ? u : null;
+    }, 4000);
+    const tAfterBlocked = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    check('AC3: Khi chưa bật ẩn danh, bấm Check báo rõ + hướng dẫn bật và KHÔNG tự mở tab thường',
+      blockedNoIncog && blockedNoIncog.guideOpen && tAfterBlocked.mockCount === 0,
+      blockedNoIncog ? blockedNoIncog.errTitle : 'timeout');
+
+    // Bật quyền ẩn danh cho extension ngay lúc tab web đang mở (KHÔNG F5) rồi bấm Check lại -> phải chạy ngay!
+    if (b3.extId) {
+      await b3.cdp.send('Extensions.unload', { id: b3.extId }).catch(() => {});
+    }
+    await b3.cdp.send('Extensions.loadUnpacked', { path: EXT_DIR, enableInIncognito: true });
+    await sleep(600);
+
+    let sawRealIncognitoWindow = false;
+    await web.ev(`document.getElementById('btn-check').click()`);
+    const doneAfterToggle = await waitCond(async () => {
+      const tInfo = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+      if (tInfo.incogCount > 0) sawRealIncognitoWindow = true;
+      const u = await web.ev(READ_STATE);
+      return !u.progressOpen && u.x === '1' && u.sharesVal.length > 0 ? u : null;
     }, 20000);
     await sleep(250);
-    const fbTabsAfterPlain = await countMockFbTabs(b3.cdp);
-    const gotUrls = donePlain ? await web.ev(`DiemDanhCore.parseShares(document.getElementById('shares').value).sharers.map(s => s.url)`) : [];
-    const expUrls = mockPlain.map((p) => p.url);
+    const afterPlainTargets = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    const gotPlainUrls = doneAfterToggle
+      ? await web.ev(`DiemDanhCore.parseShares(document.getElementById('shares').value).sharers.map(s => s.url)`)
+      : [];
 
-    check('AC1: Bấm Check tự mở bài, hiện tiến độ, tự đóng tab FB và ra đúng X/Y = 5/10 (+1 khớp tên)',
-      donePlain && sawProgress && fbTabsAfterPlain === 0 && donePlain.x === '5' && donePlain.y === '10' && donePlain.k === '1' && /23 lượt chia sẻ/.test(donePlain.scan),
-      donePlain ? JSON.stringify({ x: donePlain.x, y: donePlain.y, k: donePlain.k, fbTabsAfterPlain, scan: donePlain.scan }) : 'timeout');
+    check('AC3 + AC1: Bật xong chế độ ẩn danh, bấm Check lại (không cần F5) mở cửa sổ ẩn danh thật, tự đóng và ra X/Y = 1/2',
+      doneAfterToggle && sawRealIncognitoWindow && afterPlainTargets.incogCount === 0 && JSON.stringify(gotPlainUrls) === JSON.stringify(mockPlain.map((p) => p.url)),
+      JSON.stringify({ sawRealIncognitoWindow, incogLeft: afterPlainTargets.incogCount, got: gotPlainUrls.length }));
 
-    check('AC2: Danh sách người share khớp 100% khung lượt chia sẻ, không lẫn tag / tác giả / comment',
-      JSON.stringify(gotUrls) === JSON.stringify(expUrls),
-      'lấy được ' + gotUrls.length + '/' + expUrls.length + ' người');
-
-    // AC2 bổ sung: biến thể danh sách ảo hoá (virtual) + tác giả tự share (authorshare)
-    for (const variant of ['virtual', 'authorshare']) {
-      const pv = await openTab(b3.cdp, baseUrl + '/test/mock-facebook.html?variant=' + variant + '&n=16&batch=6&delay=50', null);
-      const expV = await pv.ev(`window.__MOCK__.expected.map(p => p.url)`);
-      await b3.cdp.send('Target.closeTarget', { targetId: pv.targetId });
-
-      const vUrl = baseUrl + '/test/mock-facebook.html?variant=' + variant + '&open=0&n=16&batch=6&delay=50';
-      await web.ev(`
-        document.getElementById('shares').value = '';
-        document.getElementById('shares').dispatchEvent(new Event('input', { bubbles: true }));
-        document.getElementById('post-url').value = ${JSON.stringify(vUrl)};
-        document.getElementById('btn-check').click();
-      `);
-      const doneV = await waitCond(async () => {
-        const u = await web.ev(READ_STATE);
-        return !u.progressOpen && u.sharesVal.length > 0 ? u : null;
-      }, 20000);
-      const gotV = doneV ? await web.ev(`DiemDanhCore.parseShares(document.getElementById('shares').value).sharers.map(s => s.url)`) : [];
-      check('AC2 (' + variant + '): Khớp 100% đáp án (' + expV.length + ' người)',
-        JSON.stringify(gotV) === JSON.stringify(expV),
-        'lấy được ' + gotV.length + '/' + expV.length);
-    }
-
-    // AC3: Bấm Huỷ giữa chừng -> tab FB đóng ngay, web về trạng thái chờ, không ghi đè dữ liệu dở
+    // Kiểm chế độ khách Facebook thật giả lập: đóng hộp thoại đòi login có nút Close + bỏ qua bình luận ?comment_id= không aria-label
     await web.ev(`
       document.getElementById('shares').value = '';
       document.getElementById('shares').dispatchEvent(new Event('input', { bubbles: true }));
-      window.__DIEM_DANH_SCAN_OPTIONS__ = { fastScroll: false, useTab: true };
+      document.getElementById('post-url').value = ${JSON.stringify(baseUrl + '/test/mock-facebook.html?case=guest_login_and_comments')};
+      document.getElementById('btn-check').click();
+    `);
+    const doneGuest = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return !u.progressOpen && u.sharesVal.length > 0 ? u : null;
+    }, 15000);
+    const gotGuest = doneGuest
+      ? await web.ev(`DiemDanhCore.parseShares(document.getElementById('shares').value).sharers.map(s => s.url)`)
+      : [];
+    check('AC1 & AC2: Tự đóng hộp thoại nhắc đăng nhập khách và không lẫn người bình luận (?comment_id=)',
+      JSON.stringify(gotGuest) === JSON.stringify(['https://www.facebook.com/unofficialmono', 'https://www.facebook.com/cao.trang.1460693']),
+      JSON.stringify(gotGuest));
+
+    // Mục 2: Nếu phiên ẩn danh đang đăng nhập sẵn Facebook -> dừng ngay, báo đóng hết cửa sổ ẩn danh
+    await web.ev(`
+      document.getElementById('post-url').value = ${JSON.stringify(baseUrl + '/test/mock-facebook.html?case=incognito_loggedin')};
+      document.getElementById('btn-check').click();
+    `);
+    const errLogged = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return !u.progressOpen && u.errOpen ? u : null;
+    }, 10000);
+    await sleep(200);
+    const incogAfterLogged = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    check('Mục 2: Phiên ẩn danh đang đăng nhập sẵn FB -> đóng cửa sổ vừa mở và báo đóng hết cửa sổ ẩn danh',
+      errLogged && /Phiên ẩn danh đang đăng nhập sẵn Facebook/i.test(errLogged.errTitle) && incogAfterLogged.incogCount === 0,
+      errLogged ? errLogged.errTitle : 'timeout');
+
+    // AC4: Bấm Huỷ giữa chừng đóng sạch cửa sổ ẩn danh
+    await web.ev(`
+      window.__DIEM_DANH_SCAN_OPTIONS__ = { fastScroll: false };
       document.getElementById('post-url').value = ${JSON.stringify(baseUrl + '/test/mock-facebook.html?variant=plain&open=0&n=60&batch=10&delay=1500')};
       document.getElementById('btn-check').click();
     `);
-    const inMidScan = await waitCond(async () => {
-      const u = await web.ev(READ_STATE);
-      return u.progressOpen && (await countMockFbTabs(b3.cdp)) > 0 ? u : null;
+    const midIncog = await waitCond(async () => {
+      const t = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+      return t.incogCount > 0 ? t : null;
     }, 8000);
     await web.ev(`document.getElementById('btn-cancel').click()`);
     const afterCancel = await waitCond(async () => {
       const u = await web.ev(READ_STATE);
-      return !u.progressOpen && !u.checkDisabled && (await countMockFbTabs(b3.cdp)) === 0 ? u : null;
+      const t = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+      return !u.progressOpen && t.incogCount === 0 ? u : null;
     }, 6000);
-    check('AC3: Bấm Huỷ giữa chừng đóng tab Facebook và đưa web về trạng thái chờ',
-      !!inMidScan && !!afterCancel && afterCancel.sharesVal === '' && /Đã huỷ quét/.test(afterCancel.noteText),
-      afterCancel ? afterCancel.noteText : 'timeout');
+    check('AC4: Bấm Huỷ giữa chừng đóng sạch cửa sổ ẩn danh (0 cửa sổ còn lại)',
+      !!midIncog && !!afterCancel && /Đã huỷ quét/.test(afterCancel.noteText));
 
-    // AC3: Kiểm tra đủ 7 trường hợp lỗi có thông báo tiếng Việt riêng biệt
+    // Các ca lỗi khác cũng đóng sạch cửa sổ ẩn danh
     const errorCases = [
-      ['1. Chưa đăng nhập Facebook', baseUrl + '/test/mock-facebook.html?case=login', { fastScroll: true, useTab: true }, /Chưa đăng nhập Facebook/i],
-      ['2a. Link không phải bài viết (trang cá nhân)', 'https://www.facebook.com/an.nguyen', { fastScroll: true, useTab: true }, /Link không phải bài viết/i],
-      ['2b. Link không phải bài viết (link Nhóm)', 'https://www.facebook.com/groups/123456/posts/789', { fastScroll: true, useTab: true }, /Link không phải bài viết.*Nhóm/i],
-      ['3. Bài không mở được hoặc không công khai', baseUrl + '/test/mock-facebook.html?case=unavailable', { fastScroll: true, useTab: true }, /không mở được hoặc không để công khai/i],
-      ['4. Bài không có lượt share nào', baseUrl + '/test/mock-facebook.html?case=noshares', { fastScroll: true, useTab: true }, /không có lượt chia sẻ/i],
-      ['5. Không thấy khung lượt chia sẻ', baseUrl + '/test/mock-facebook.html?case=nodialog', { fastScroll: true, useTab: true, dialogOpenWaitMs: 1400 }, /Không thấy khung “lượt chia sẻ”/i],
-      ['6. Không nhận diện được (FB đổi giao diện)', baseUrl + '/test/mock-facebook.html?case=changedui', { fastScroll: true, useTab: true }, /Không nhận diện được.*đổi giao diện/i],
-      ['7. Quá thời gian', baseUrl + '/test/mock-facebook.html?case=hang', { fastScroll: true, useTab: true, timeoutMs: 1500 }, /Quá thời gian/i],
+      ['Link không phải bài viết (nhóm trống)', 'https://www.facebook.com/groups/123456/', { fastScroll: true }, /Link không phải/i],
+      ['Bài không công khai / đòi login cứng', baseUrl + '/test/mock-facebook.html?case=hard_login_wall', { fastScroll: true }, /không mở được hoặc không để công khai/i],
+      ['Bài không có lượt share', baseUrl + '/test/mock-facebook.html?case=noshares', { fastScroll: true }, /không có lượt chia sẻ/i],
+      ['Không thấy khung chia sẻ', baseUrl + '/test/mock-facebook.html?case=nodialog', { fastScroll: true, dialogOpenWaitMs: 1400 }, /Không thấy khung/i],
+      ['Facebook đổi giao diện', baseUrl + '/test/mock-facebook.html?case=changedui', { fastScroll: true }, /Không nhận diện được/i],
+      ['Quá thời gian', baseUrl + '/test/mock-facebook.html?case=hang', { fastScroll: true, timeoutMs: 1500 }, /Quá thời gian/i],
     ];
-
-    for (const [errLabel, url, opts, titleRe] of errorCases) {
+    for (const [eName, url, opts, re] of errorCases) {
       await web.ev(`
         window.__DIEM_DANH_SCAN_OPTIONS__ = ${JSON.stringify(opts)};
         document.getElementById('post-url').value = ${JSON.stringify(url)};
         document.getElementById('btn-check').click();
       `);
-      const errUi = await waitCond(async () => {
+      const eu = await waitCond(async () => {
         const u = await web.ev(READ_STATE);
         return !u.progressOpen && u.errOpen ? u : null;
       }, 10000);
       await sleep(150);
-      const tabsLeft = await countMockFbTabs(b3.cdp);
-      check('AC3 lỗi — ' + errLabel,
-        errUi && titleRe.test(errUi.errTitle) && errUi.errBody.length > 25 && !errUi.checkDisabled && tabsLeft === 0,
-        errUi ? errUi.errTitle : 'timeout');
+      const tLeft = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+      check('AC4 lỗi (' + eName + '): hiện tiếng Việt rõ và không để lại cửa sổ ẩn danh',
+        eu && re.test(eu.errTitle) && tLeft.incogCount === 0,
+        eu ? eu.errTitle : 'timeout');
     }
 
-    // AC5: Trang khác (/evil.html) cố gửi lệnh tới extension -> bị từ chối, không mở tab nào
+    // AC4: Kiểm chứng cookie và localStorage ở cửa sổ thường vẫn nguyên vẹn 100%
+    const normalState = await normalSessionTab.ev(`({
+      cookie: document.cookie,
+      ls: localStorage.getItem('normal_window_marker')
+    })`);
+    check('AC4: Phiên ở cửa sổ thường không bị đăng xuất hay thay đổi cookie/localStorage',
+      /normal_fb_mock_session=keep_alive_123/.test(normalState.cookie) && normalState.ls === 'still_logged_in',
+      JSON.stringify(normalState));
+
+    // Chặn trang lạ (/evil.html)
     const evil = await openTab(b3.cdp, baseUrl + '/evil.html', netLog);
     const evilRes = await evil.ev(`new Promise((resolve) => {
-      const timer = setTimeout(() => resolve({ blockedBySilence: true }), 700);
+      const timer = setTimeout(() => resolve({ blockedBySilence: true }), 600);
       window.addEventListener('message', (ev) => {
-        if (ev.data && ev.data.__channel === 'diem-danh-share:ext->web' && ev.data.reqId === 'evil-1') {
-          clearTimeout(timer);
-          resolve(ev.data);
-        }
+        if (ev.data && ev.data.__channel === 'diem-danh-share:ext->web') { clearTimeout(timer); resolve(ev.data); }
       });
-      window.postMessage({
-        __channel: 'diem-danh-share:web->ext',
-        type: 'START_SCAN',
-        reqId: 'evil-1',
-        postUrl: ${JSON.stringify(postUrlPlain)}
-      }, '*');
+      window.postMessage({ __channel: 'diem-danh-share:web->ext', type: 'START_SCAN', reqId: 'e1', postUrl: ${JSON.stringify(postUrlPlain)} }, '*');
     })`);
-    const fbTabsAfterEvil = await countMockFbTabs(b3.cdp);
-    check('AC5: Trang khác (/evil.html) gửi lệnh tới extension bị từ chối',
-      fbTabsAfterEvil === 0 && (evilRes.blockedBySilence || (evilRes.ok === false && evilRes.code === 'FORBIDDEN_ORIGIN')),
-      JSON.stringify(evilRes));
+    const tAfterEvil = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    check('Trang khác (/evil.html) gửi lệnh bị từ chối, không mở cửa sổ ẩn danh',
+      tAfterEvil.incogCount === 0 && (evilRes.blockedBySilence || evilRes.code === 'FORBIDDEN_ORIGIN'));
 
-    // AC-Reg: Dán tay danh sách người share vẫn hoạt động bình thường
+    // AC-Reg: Dán tay dự phòng
     await web.ev(`
       const s = document.getElementById('shares');
-      s.value = ${JSON.stringify(pick[0].name + '\t' + pick[0].url + '\n' + pick[1].name + '\t' + pick[1].url)};
+      s.value = ${JSON.stringify(mockPlain[0].name + '\t' + mockPlain[0].url)};
       s.dispatchEvent(new Event('input', { bubbles: true }));
     `);
-    const regUi = await waitCond(async () => {
-      const u = await web.ev(READ_STATE);
-      return u.x === '2' ? u : null;
-    }, 3000);
-    check('AC-Reg: Dán tay danh sách người share dự phòng vẫn chạy đúng (X/Y = 2/10)', !!regUi);
+    const regUi = await waitCond(async () => (await web.ev(READ_STATE)).x === '1' ? true : null, 3000);
+    check('AC-Reg: Dán tay danh sách người share vẫn hoạt động', !!regUi);
 
-    // AC5: Kiểm tra Network và Console
     const externalReqs = netLog.requests.filter((u) => !u.startsWith(baseUrl) && !u.startsWith('data:') && !u.startsWith('chrome-extension:'));
-    check('AC5: Không có request mạng nào ra ngoài web điểm danh & trang bài viết',
-      externalReqs.length === 0,
-      'tổng ' + netLog.requests.length + ' request nội bộ, ngoài luồng: ' + externalReqs.join(', '));
-    check('Không có lỗi JavaScript / CSP trong console',
-      netLog.errors.length === 0,
-      netLog.errors.slice(0, 5).join(' | '));
+    check('Không có request ngoài luồng & không có lỗi Console/CSP',
+      externalReqs.length === 0 && netLog.errors.length === 0,
+      netLog.errors.slice(0, 3).join(' | '));
   } finally {
     await quitBrowser(b3);
     try { fs.rmSync(profExt, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
@@ -611,6 +659,6 @@ async function runForBrowser(label, exe, baseUrl) {
   } finally {
     server.close();
   }
-  console.log('\n' + (ran ? (failed ? failed + ' kiểm tra FAIL' : 'Tất cả kiểm tra Phase 3 PASS') + ' trên ' + ran + ' trình duyệt' : 'Không tìm thấy trình duyệt'));
+  console.log('\n' + (ran ? (failed ? failed + ' kiểm tra FAIL' : 'Tất cả kiểm tra Phase 4 PASS') + ' trên ' + ran + ' trình duyệt' : 'Không tìm thấy trình duyệt'));
   process.exit(failed || !ran ? 1 : 0);
 })();

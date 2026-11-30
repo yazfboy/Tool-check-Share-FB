@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "name": "Điểm danh share bài Facebook",
   "short_name": "Điểm danh share",
-  "version": "1.0.0",
-  "description": "Mở bài viết Facebook bằng phiên đăng nhập sẵn có, cuộn khung lượt chia sẻ công khai và trả danh sách về trang Điểm danh share.",
+  "version": "1.1.0",
+  "incognito": "spanning",
+  "description": "Mở bài viết Facebook trong cửa sổ ẩn danh (không đăng nhập), cuộn khung lượt chia sẻ công khai và trả danh sách về trang Điểm danh share.",
   "permissions": [
     "scripting"
   ],
@@ -20,8 +21,8 @@
     {
       "matches": [
         "https://yazfboy.github.io/Tool-check-Share-FB/*",
-        "http://127.0.0.1/*",
-        "http://localhost/*"
+        "http://localhost/*",
+        "http://127.0.0.1/*"
       ],
       "js": [
         "bridge.js"

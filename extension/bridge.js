@@ -1,12 +1,12 @@
 /*
  * bridge.js — cầu nối giữa trang Điểm danh share và service worker của tiện ích.
  * Chỉ kích hoạt ở khung chính (top frame) trên đúng đường dẫn của web điểm danh.
+ * Tự thay thế cầu nối cũ khi tiện ích vừa được bật quyền ẩn danh hoặc tải lại (không cần F5).
  */
 (function () {
   'use strict';
 
   if (window !== window.top) return;
-  if (window.__diemDanhExtBridgeActive) return;
 
   function isAllowedLocation(loc) {
     if (!loc) return false;
@@ -33,44 +33,92 @@
   }
 
   if (!isAllowedLocation(window.location)) return;
-  window.__diemDanhExtBridgeActive = true;
+
+  function isContextAlive() {
+    try {
+      return !!(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  if (!isContextAlive()) return;
+
+  var SUPERSEDE_EVENT = 'diem-danh-ext-bridge-supersede';
+  // Phát sự kiện qua DOM (xuyên qua mọi isolated world của content script cũ) để gỡ bỏ cầu nối đã hết hiệu lực.
+  try {
+    document.dispatchEvent(new CustomEvent(SUPERSEDE_EVENT));
+  } catch (e) {}
+  if (typeof window.__diemDanhExtBridgeCleanup === 'function') {
+    try { window.__diemDanhExtBridgeCleanup(); } catch (e) {}
+  }
 
   var WEB_TO_EXT = 'diem-danh-share:web->ext';
   var EXT_TO_WEB = 'diem-danh-share:ext->web';
   var VERSION = '';
   try {
-    VERSION = chrome.runtime.getManifest().version || '1.0.0';
+    VERSION = chrome.runtime.getManifest().version || '1.1.0';
   } catch (e) {
     return;
   }
 
+  var disposed = false;
+
+  function cleanup() {
+    if (disposed) return;
+    disposed = true;
+    window.removeEventListener('message', onWindowMessage);
+    document.removeEventListener(SUPERSEDE_EVENT, cleanup);
+    try {
+      if (isContextAlive() && chrome.runtime.onMessage) {
+        chrome.runtime.onMessage.removeListener(onRuntimeMessage);
+      }
+    } catch (e) {}
+  }
+
   function postToWeb(payload) {
+    if (disposed || !isContextAlive()) return;
     window.postMessage(Object.assign({ __channel: EXT_TO_WEB, version: VERSION }, payload), window.location.origin);
   }
 
-  function markReady() {
-    if (!document.documentElement) return;
-    // Trên localhost, chỉ gắn dấu hiệu sẵn sàng khi đúng trang Điểm danh (có thẻ meta nhận diện).
+  function announceReady() {
+    if (disposed || !document.documentElement || !isContextAlive()) return;
     var isGithub = window.location.hostname.toLowerCase() === 'yazfboy.github.io';
     if (!isGithub && document.readyState !== 'loading' && !hasAppMarker()) return;
     document.documentElement.setAttribute('data-diem-danh-ext', VERSION);
-    postToWeb({ type: 'EXT_READY' });
+    try {
+      chrome.runtime.sendMessage({ type: 'PING', appToken: 'tool-check-share-fb' }, function (res) {
+        if (disposed || !isContextAlive()) { cleanup(); return; }
+        if (chrome.runtime.lastError || !res) {
+          postToWeb({ type: 'EXT_READY', incognitoAllowed: false });
+          return;
+        }
+        document.documentElement.setAttribute('data-diem-danh-incognito', res.incognitoAllowed ? '1' : '0');
+        postToWeb({ type: 'EXT_READY', incognitoAllowed: !!res.incognitoAllowed });
+      });
+    } catch (e) {
+      if (!isContextAlive()) { cleanup(); return; }
+      postToWeb({ type: 'EXT_READY', incognitoAllowed: false });
+    }
   }
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
+      if (disposed || !isContextAlive()) { cleanup(); return; }
       if (!hasAppMarker() && window.location.hostname.toLowerCase() !== 'yazfboy.github.io') {
         if (document.documentElement) document.documentElement.removeAttribute('data-diem-danh-ext');
         return;
       }
-      markReady();
+      announceReady();
     }, { once: true });
-    markReady();
+    announceReady();
   } else {
-    markReady();
+    announceReady();
   }
 
-  window.addEventListener('message', function (ev) {
+  function onWindowMessage(ev) {
+    if (disposed) return;
+    if (!isContextAlive()) { cleanup(); return; }
     if (ev.source !== window || !ev.data || ev.data.__channel !== WEB_TO_EXT) return;
     var msg = ev.data;
     var reqId = msg.reqId || '';
@@ -89,13 +137,18 @@
     if (msg.type === 'PING') {
       try {
         chrome.runtime.sendMessage({ type: 'PING', appToken: 'tool-check-share-fb' }, function (res) {
+          if (disposed || !isContextAlive()) { cleanup(); return; }
           if (chrome.runtime.lastError || !res) {
             postToWeb({ type: 'EXT_RESPONSE', reqId: reqId, ok: false, code: 'EXT_DISCONNECTED' });
             return;
           }
+          if (document.documentElement) {
+            document.documentElement.setAttribute('data-diem-danh-incognito', res.incognitoAllowed ? '1' : '0');
+          }
           postToWeb(Object.assign({ type: 'EXT_RESPONSE', reqId: reqId }, res));
         });
       } catch (e) {
+        if (!isContextAlive()) { cleanup(); return; }
         postToWeb({ type: 'EXT_RESPONSE', reqId: reqId, ok: false, code: 'EXT_DISCONNECTED' });
       }
       return;
@@ -110,6 +163,7 @@
           options: msg.options || null,
           appToken: 'tool-check-share-fb'
         }, function (res) {
+          if (disposed || !isContextAlive()) { cleanup(); return; }
           if (chrome.runtime.lastError) {
             postToWeb({
               type: 'EXT_RESPONSE',
@@ -123,20 +177,27 @@
           if (res) postToWeb(Object.assign({ type: 'EXT_RESPONSE', reqId: reqId }, res));
         });
       } catch (e) {
+        if (!isContextAlive()) { cleanup(); return; }
         postToWeb({
           type: 'EXT_RESPONSE',
           reqId: reqId,
           ok: false,
           code: 'EXT_DISCONNECTED',
-          message: 'Tiện ích vừa được tải lại. Hãy tải lại trang web (F5) rồi bấm Check.'
+          message: 'Tiện ích vừa được tải lại. Hãy bấm Check lại.'
         });
       }
     }
-  });
+  }
 
-  chrome.runtime.onMessage.addListener(function (msg) {
-    if (!msg || !msg.__fromExtBg) return;
+  function onRuntimeMessage(msg) {
+    if (disposed || !isContextAlive() || !msg || !msg.__fromExtBg) return;
     if (!hasAppMarker()) return;
     postToWeb(msg);
-  });
+  }
+
+  document.addEventListener(SUPERSEDE_EVENT, cleanup);
+  window.addEventListener('message', onWindowMessage);
+  chrome.runtime.onMessage.addListener(onRuntimeMessage);
+
+  window.__diemDanhExtBridgeCleanup = cleanup;
 })();
