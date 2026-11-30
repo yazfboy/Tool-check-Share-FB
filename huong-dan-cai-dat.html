@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Hướng dẫn cài đặt tiện ích Điểm danh share (Chrome, Edge, Cốc Cốc)</title>
+<title>Hướng dẫn cài đặt &amp; bật ẩn danh tiện ích Điểm danh share (Chrome, Edge, Cốc Cốc)</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/diem-danh.css">
 <link rel="stylesheet" href="css/huong-dan.css">
@@ -14,8 +14,8 @@
 <header class="masthead">
   <div class="guide-wrap">
     <a class="guide-back" href="index.html">← Quay về trang Điểm danh share</a>
-    <h1>Hướng dẫn cài tiện ích Quét share</h1>
-    <p class="lede">Chỉ cần cài một lần trên máy tính (khoảng 1 phút). Tiện ích chỉ xin quyền trên Facebook và trang Điểm danh này, không đọc mật khẩu hay cookie.</p>
+    <h1>Hướng dẫn cài &amp; bật chế độ ẩn danh</h1>
+    <p class="lede">Cài một lần duy nhất trên máy tính (khoảng 1 phút). Tiện ích mở bài viết trong <strong>cửa sổ ẩn danh không đăng nhập</strong> nên hiện đủ danh sách người share và không đụng tới nick Facebook của bạn.</p>
   </div>
 </header>
 
@@ -24,31 +24,25 @@
     <h2><span class="step" aria-hidden="true">1</span>Tải file tiện ích và giải nén ra thư mục</h2>
     <p>Bấm nút bên dưới để tải file <code>quet-share-extension.zip</code> về máy, sau đó bấm <strong>chuột phải</strong> vào file vừa tải → chọn <strong>Extract All…</strong> (hoặc <em>Giải nén tại đây / Extract to quet-share-extension\</em>).</p>
     <p>
-      <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải gói tiện ích quet-share-extension.zip</a>
+      <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải gói tiện ích quet-share-extension.zip (v1.1.0)</a>
     </p>
     <p class="muted">Lưu ý: Đặt thư mục đã giải nén ở nơi cố định (ví dụ ổ D hoặc thư mục Tài liệu). Đừng xoá thư mục này sau khi cài.</p>
 
     <figure class="illus">
       <svg viewBox="0 0 820 230" role="img" aria-label="Minh hoạ bước giải nén file quet-share-extension.zip">
         <rect width="820" height="230" fill="#f4f2f8"/>
-        <!-- Cửa sổ Downloads bên trái -->
         <rect x="24" y="22" width="356" height="186" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
         <rect x="24" y="22" width="356" height="32" rx="8" fill="#efe9fa"/>
         <text x="40" y="43" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#4a2c8f">Thư mục Downloads (Tải xuống)</text>
         <rect x="42" y="70" width="320" height="34" rx="5" fill="#e8f0fe" stroke="#4a2c8f" stroke-width="1.2"/>
         <text x="56" y="92" font-family="Segoe UI, sans-serif" font-size="13" font-weight="600" fill="#24212b">📦 quet-share-extension.zip</text>
-        <!-- Menu chuột phải -->
         <rect x="168" y="98" width="194" height="96" rx="6" fill="#ffffff" stroke="#8f6ad8" stroke-width="1.5"/>
         <text x="184" y="121" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#6b6676">Open</text>
         <rect x="174" y="129" width="182" height="28" rx="4" fill="#ffe45c"/>
         <text x="184" y="148" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#24212b">① Extract All... (Giải nén)</text>
         <text x="184" y="177" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#6b6676">Properties</text>
-
-        <!-- Mũi tên -->
         <line x1="395" y1="115" x2="435" y2="115" stroke="#4a2c8f" stroke-width="3"/>
         <polygon points="435,108 449,115 435,122" fill="#4a2c8f"/>
-
-        <!-- Thư mục sau khi giải nén bên phải -->
         <rect x="462" y="22" width="334" height="186" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
         <rect x="462" y="22" width="334" height="32" rx="8" fill="#efe9fa"/>
         <text x="478" y="43" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#4a2c8f">Bên trong thư mục quet-share-extension\</text>
@@ -62,174 +56,207 @@
     </figure>
   </section>
 
-  <div class="browser-switch" role="group" aria-label="Chọn trình duyệt đang dùng">
+  <div class="browser-switch" id="buoc-an-danh" role="group" aria-label="Chọn trình duyệt đang dùng">
     <button type="button" class="bsw-btn" data-browser-btn="chrome" aria-pressed="true">Google Chrome</button>
     <button type="button" class="bsw-btn" data-browser-btn="edge" aria-pressed="false">Microsoft Edge</button>
     <button type="button" class="bsw-btn" data-browser-btn="coccoc" aria-pressed="false">Cốc Cốc</button>
   </div>
 
   <!-- ==================== CHROME ==================== -->
-  <section class="step-card" data-browser-panel="chrome">
-    <h2><span class="step" aria-hidden="true">2</span>Mở trang Tiện ích trên Google Chrome</h2>
-    <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở một tab mới trên Chrome (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ trên cùng rồi nhấn <strong>Enter</strong>:</p>
-    <div class="url-copy-bar">
-      <code>chrome://extensions</code>
-      <button type="button" class="btn btn-sm" data-copy-url="chrome://extensions">Copy địa chỉ</button>
-      <span class="copy-badge" aria-live="polite"></span>
-    </div>
-    <p>Trên trang hiện ra, làm đúng 2 thao tác như hình:</p>
-    <p><strong>①</strong> Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>) ở <strong>góc trên bên phải</strong>.<br>
-       <strong>②</strong> Bấm nút <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) vừa xuất hiện ở <strong>góc trên bên trái</strong>.</p>
+  <div data-browser-panel="chrome">
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">2</span>Nạp thư mục tiện ích trên Google Chrome</h2>
+      <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở tab mới trên Chrome (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ rồi nhấn <strong>Enter</strong>:</p>
+      <div class="url-copy-bar">
+        <code>chrome://extensions</code>
+        <button type="button" class="btn btn-sm" data-copy-url="chrome://extensions">Copy địa chỉ</button>
+        <span class="copy-badge" aria-live="polite"></span>
+      </div>
+      <p><strong>①</strong> Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>) ở góc phải trên.<br>
+         <strong>②</strong> Bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) ở góc trái → chọn thư mục <code>quet-share-extension</code>.<br>
+         <strong>③</strong> Trên thẻ tiện ích vừa hiện ra, bấm nút <strong>Chi tiết</strong> (<em>Details</em>).</p>
 
-    <figure class="illus">
-      <svg viewBox="0 0 820 260" role="img" aria-label="Giao diện chrome://extensions trên Google Chrome">
-        <rect width="820" height="260" fill="#f1f3f4"/>
-        <!-- Thanh địa chỉ Chrome -->
-        <rect x="0" y="0" width="820" height="44" fill="#dee1e6"/>
-        <rect x="86" y="8" width="520" height="28" rx="14" fill="#ffffff"/>
-        <text x="104" y="27" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#202124">chrome://extensions</text>
-        <!-- Thanh đầu trang Extensions -->
-        <rect x="0" y="44" width="820" height="54" fill="#ffffff"/>
-        <text x="28" y="77" font-family="Segoe UI, sans-serif" font-size="19" font-weight="600" fill="#202124">Tiện ích (Extensions)</text>
-        <!-- Công tắc Developer mode góc phải -->
-        <rect x="520" y="54" width="282" height="36" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="532" y="77" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#202124">① Chế độ dành cho nhà phát triển</text>
-        <rect x="756" y="63" width="34" height="18" rx="9" fill="#1a73e8"/>
-        <circle cx="781" cy="72" r="7" fill="#ffffff"/>
-        <!-- Hàng nút Load unpacked góc trái -->
-        <rect x="0" y="99" width="820" height="52" fill="#ffffff"/>
-        <rect x="24" y="108" width="248" height="34" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="38" y="130" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#1a73e8">② Tải tiện ích đã giải nén</text>
-        <rect x="286" y="108" width="150" height="34" rx="6" fill="#ffffff" stroke="#dadce0"/>
-        <text x="302" y="130" font-family="Segoe UI, sans-serif" font-size="13" fill="#5f6368">Đóng gói tiện ích</text>
-        <!-- Thẻ kết quả sau khi nạp -->
-        <rect x="24" y="168" width="390" height="76" rx="8" fill="#ffffff" stroke="#dadce0"/>
-        <rect x="40" y="184" width="40" height="40" rx="8" fill="#4a2c8f"/>
-        <polyline points="50,205 58,213 71,196" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="94" y="202" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.0.0</text>
-        <text x="94" y="223" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#5f6368">Trạng thái: Đã bật ✓</text>
-        <rect x="362" y="212" width="34" height="18" rx="9" fill="#1a73e8"/>
-        <circle cx="387" cy="221" r="7" fill="#ffffff"/>
-      </svg>
-      <figcaption>Hình 2 (Chrome): ① Bật công tắc ở góc phải trên → ② Bấm “Tải tiện ích đã giải nén” (Load unpacked) ở góc trái.</figcaption>
-    </figure>
-  </section>
+      <figure class="illus">
+        <svg viewBox="0 0 820 268" role="img" aria-label="Giao diện chrome://extensions và nút Chi tiết trên Google Chrome">
+          <rect width="820" height="268" fill="#f1f3f4"/>
+          <rect x="0" y="0" width="820" height="42" fill="#dee1e6"/>
+          <rect x="86" y="7" width="520" height="28" rx="14" fill="#ffffff"/>
+          <text x="104" y="26" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#202124">chrome://extensions</text>
+          <rect x="0" y="42" width="820" height="52" fill="#ffffff"/>
+          <text x="28" y="74" font-family="Segoe UI, sans-serif" font-size="18.5" font-weight="600" fill="#202124">Tiện ích (Extensions)</text>
+          <rect x="520" y="51" width="282" height="34" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="532" y="73" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#202124">① Chế độ dành cho nhà phát triển</text>
+          <rect x="756" y="59" width="34" height="18" rx="9" fill="#1a73e8"/>
+          <circle cx="781" cy="68" r="7" fill="#ffffff"/>
+          <rect x="0" y="95" width="820" height="48" fill="#ffffff"/>
+          <rect x="24" y="103" width="248" height="32" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="38" y="124" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#1a73e8">② Tải tiện ích đã giải nén</text>
+          <rect x="24" y="158" width="420" height="96" rx="8" fill="#ffffff" stroke="#dadce0"/>
+          <rect x="40" y="174" width="40" height="40" rx="8" fill="#4a2c8f"/>
+          <polyline points="50,195 58,203 71,186" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.1.0</text>
+          <rect x="40" y="220" width="126" height="26" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="52" y="238" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#1a73e8">③ Chi tiết (Details)</text>
+          <rect x="392" y="224" width="34" height="18" rx="9" fill="#1a73e8"/>
+          <circle cx="417" cy="233" r="7" fill="#ffffff"/>
+        </svg>
+        <figcaption>Hình 2A (Chrome): ① Bật Developer mode → ② Tải tiện ích đã giải nén → ③ Bấm vào nút “Chi tiết” (Details).</figcaption>
+      </figure>
+    </section>
+
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Chrome (Bắt buộc)</h2>
+      <p>Trong trang <strong>Chi tiết</strong> của tiện ích vừa mở, cuộn xuống tìm dòng <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>) và <strong>④ bật công tắc sang phải</strong> như hình dưới. Bật xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
+
+      <figure class="illus">
+        <svg viewBox="0 0 820 205" role="img" aria-label="Bật công tắc Cho phép ở chế độ ẩn danh trên Chrome">
+          <rect width="820" height="205" fill="#f1f3f4"/>
+          <rect x="60" y="20" width="700" height="165" rx="10" fill="#ffffff" stroke="#dadce0"/>
+          <text x="92" y="54" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#202124">← Điểm danh share bài Facebook (Chi tiết)</text>
+          <line x1="60" y1="70" x2="760" y2="70" stroke="#e8eaed"/>
+          <rect x="82" y="88" width="656" height="76" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2.2"/>
+          <text x="104" y="118" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#202124">④ Cho phép ở chế độ ẩn danh (Allow in incognito)</text>
+          <text x="104" y="143" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#4a4a4a">Bật công tắc này sang màu xanh để tiện ích tự mở cửa sổ ẩn danh khi bấm Check</text>
+          <rect x="676" y="114" width="42" height="22" rx="11" fill="#1a73e8"/>
+          <circle cx="707" cy="125" r="8.5" fill="#ffffff"/>
+        </svg>
+        <figcaption>Hình 2B (Chrome): ④ Kéo xuống bật xanh công tắc “Cho phép ở chế độ ẩn danh” (Allow in incognito).</figcaption>
+      </figure>
+    </section>
+  </div>
 
   <!-- ==================== EDGE ==================== -->
-  <section class="step-card" data-browser-panel="edge" hidden>
-    <h2><span class="step" aria-hidden="true">2</span>Mở trang Phần mở rộng trên Microsoft Edge</h2>
-    <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở một tab mới trên Edge (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ rồi nhấn <strong>Enter</strong>:</p>
-    <div class="url-copy-bar">
-      <code>edge://extensions</code>
-      <button type="button" class="btn btn-sm" data-copy-url="edge://extensions">Copy địa chỉ</button>
-      <span class="copy-badge" aria-live="polite"></span>
-    </div>
-    <p>Lưu ý vị trí trên Edge khác Chrome:</p>
-    <p><strong>①</strong> Ở <strong>cột bên trái</strong>, bật công tắc <strong>Chế độ nhà phát triển</strong> (<em>Developer mode</em>).<br>
-       <strong>②</strong> Ở <strong>khung bên phải</strong>, bấm nút <strong>Tải phần mở rộng đã giải nén</strong> (<em>Load unpacked</em>).</p>
+  <div data-browser-panel="edge" hidden>
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">2</span>Nạp thư mục tiện ích trên Microsoft Edge</h2>
+      <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở tab mới trên Edge (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ rồi nhấn <strong>Enter</strong>:</p>
+      <div class="url-copy-bar">
+        <code>edge://extensions</code>
+        <button type="button" class="btn btn-sm" data-copy-url="edge://extensions">Copy địa chỉ</button>
+        <span class="copy-badge" aria-live="polite"></span>
+      </div>
+      <p><strong>①</strong> Ở <strong>cột bên trái</strong>, bật công tắc <strong>Chế độ nhà phát triển</strong> (<em>Developer mode</em>).<br>
+         <strong>②</strong> Ở <strong>khung bên phải</strong>, bấm <strong>Tải phần mở rộng đã giải nén</strong> (<em>Load unpacked</em>) → chọn thư mục <code>quet-share-extension</code>.<br>
+         <strong>③</strong> Bấm vào chữ <strong>Chi tiết</strong> (<em>Details</em>) ngay dưới tên tiện ích.</p>
 
-    <figure class="illus">
-      <svg viewBox="0 0 820 260" role="img" aria-label="Giao diện edge://extensions trên Microsoft Edge">
-        <rect width="820" height="260" fill="#f7f7f7"/>
-        <!-- Thanh địa chỉ Edge -->
-        <rect x="0" y="0" width="820" height="44" fill="#e5e5e5"/>
-        <rect x="86" y="8" width="520" height="28" rx="6" fill="#ffffff"/>
-        <text x="104" y="27" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#1b1a19">edge://extensions</text>
-        <!-- Cột trái Edge -->
-        <rect x="0" y="44" width="250" height="216" fill="#efefef" stroke="#d8d8d8"/>
-        <text x="20" y="78" font-family="Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#1b1a19">Phần mở rộng</text>
-        <rect x="12" y="138" width="226" height="58" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="24" y="161" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#1b1a19">① Chế độ nhà phát triển</text>
-        <text x="24" y="181" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#484644">(Developer mode)</text>
-        <rect x="192" y="157" width="34" height="18" rx="9" fill="#0078d4"/>
-        <circle cx="217" cy="166" r="7" fill="#ffffff"/>
-        <!-- Khung phải Edge -->
-        <text x="278" y="82" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#1b1a19">Phần mở rộng đã cài đặt</text>
-        <rect x="524" y="60" width="272" height="36" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="538" y="83" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0078d4">② Tải phần mở rộng đã giải nén</text>
-        <!-- Thẻ tiện ích -->
-        <rect x="278" y="118" width="518" height="84" rx="8" fill="#ffffff" stroke="#d8d8d8"/>
-        <rect x="296" y="140" width="40" height="40" rx="8" fill="#4a2c8f"/>
-        <polyline points="306,161 314,169 327,152" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="350" y="158" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#1b1a19">Điểm danh share bài Facebook  1.0.0</text>
-        <text x="350" y="180" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#605e5c">Đã bật · Nguồn: Đã giải nén</text>
-      </svg>
-      <figcaption>Hình 2 (Edge): ① Bật “Chế độ nhà phát triển” ở cột trái → ② Bấm “Tải phần mở rộng đã giải nén” (Load unpacked) ở góc phải trên.</figcaption>
-    </figure>
-  </section>
+      <figure class="illus">
+        <svg viewBox="0 0 820 268" role="img" aria-label="Giao diện edge://extensions trên Microsoft Edge">
+          <rect width="820" height="268" fill="#f7f7f7"/>
+          <rect x="0" y="0" width="820" height="42" fill="#e5e5e5"/>
+          <rect x="86" y="7" width="520" height="28" rx="6" fill="#ffffff"/>
+          <text x="104" y="26" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#1b1a19">edge://extensions</text>
+          <rect x="0" y="42" width="250" height="226" fill="#efefef" stroke="#d8d8d8"/>
+          <text x="20" y="76" font-family="Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#1b1a19">Phần mở rộng</text>
+          <rect x="12" y="136" width="226" height="58" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="24" y="159" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#1b1a19">① Chế độ nhà phát triển</text>
+          <text x="24" y="179" font-family="Segoe UI, sans-serif" font-size="11.5" fill="#484644">(Developer mode)</text>
+          <rect x="192" y="155" width="34" height="18" rx="9" fill="#0078d4"/>
+          <circle cx="217" cy="164" r="7" fill="#ffffff"/>
+          <text x="278" y="80" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#1b1a19">Phần mở rộng đã cài đặt</text>
+          <rect x="524" y="58" width="272" height="36" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="538" y="81" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0078d4">② Tải phần mở rộng đã giải nén</text>
+          <rect x="278" y="116" width="518" height="106" rx="8" fill="#ffffff" stroke="#d8d8d8"/>
+          <rect x="296" y="134" width="40" height="40" rx="8" fill="#4a2c8f"/>
+          <polyline points="306,155 314,163 327,146" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="350" y="153" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#1b1a19">Điểm danh share bài Facebook  1.1.0</text>
+          <rect x="350" y="182" width="138" height="28" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="362" y="201" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0078d4">③ Chi tiết (Details)</text>
+        </svg>
+        <figcaption>Hình 2A (Edge): ① Bật Chế độ nhà phát triển cột trái → ② Tải phần mở rộng đã giải nén → ③ Bấm “Chi tiết”.</figcaption>
+      </figure>
+    </section>
+
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">3</span>Tích chọn “Cho phép trong InPrivate” trên Edge (Bắt buộc)</h2>
+      <p>Trong trang <strong>Chi tiết</strong> trên Edge, tìm ô vuông <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>) và <strong>④ bấm tích chọn (✓)</strong>. Tích xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
+
+      <figure class="illus">
+        <svg viewBox="0 0 820 205" role="img" aria-label="Tích chọn Cho phép trong InPrivate trên Microsoft Edge">
+          <rect width="820" height="205" fill="#f7f7f7"/>
+          <rect x="60" y="20" width="700" height="165" rx="10" fill="#ffffff" stroke="#d8d8d8"/>
+          <text x="92" y="54" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#1b1a19">← Điểm danh share bài Facebook</text>
+          <line x1="60" y1="70" x2="760" y2="70" stroke="#e5e5e5"/>
+          <rect x="82" y="88" width="656" height="76" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2.2"/>
+          <rect x="104" y="112" width="24" height="24" rx="4" fill="#0078d4"/>
+          <polyline points="110,124 115,129 123,118" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="142" y="122" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#1b1a19">④ Cho phép trong InPrivate (Allow in InPrivate)</text>
+          <text x="142" y="146" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#484644">Tích chọn ô này để tiện ích mở được cửa sổ InPrivate không đăng nhập khi bấm Check</text>
+        </svg>
+        <figcaption>Hình 2B (Edge): ④ Tích dấu ✓ vào ô “Cho phép trong InPrivate” (Allow in InPrivate).</figcaption>
+      </figure>
+    </section>
+  </div>
 
   <!-- ==================== CỐC CỐC ==================== -->
-  <section class="step-card" data-browser-panel="coccoc" hidden>
-    <h2><span class="step" aria-hidden="true">2</span>Mở trang Tiện ích trên Cốc Cốc</h2>
-    <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở một tab mới trên Cốc Cốc (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ rồi nhấn <strong>Enter</strong>:</p>
-    <div class="url-copy-bar">
-      <code>coccoc://extensions</code>
-      <button type="button" class="btn btn-sm" data-copy-url="coccoc://extensions">Copy địa chỉ</button>
-      <span class="copy-badge" aria-live="polite"></span>
-    </div>
-    <p>Trên trang Tiện ích của Cốc Cốc:</p>
-    <p><strong>①</strong> Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> ở <strong>góc trên bên phải</strong>.<br>
-       <strong>②</strong> Bấm nút <strong>Tải tiện ích đã giải nén</strong> ở <strong>góc trên bên trái</strong>.</p>
+  <div data-browser-panel="coccoc" hidden>
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">2</span>Nạp thư mục tiện ích trên Cốc Cốc</h2>
+      <p>Bấm <strong>Copy địa chỉ</strong> bên dưới, mở tab mới trên Cốc Cốc (<code>Ctrl + T</code>), dán (<code>Ctrl + V</code>) lên thanh địa chỉ rồi nhấn <strong>Enter</strong>:</p>
+      <div class="url-copy-bar">
+        <code>coccoc://extensions</code>
+        <button type="button" class="btn btn-sm" data-copy-url="coccoc://extensions">Copy địa chỉ</button>
+        <span class="copy-badge" aria-live="polite"></span>
+      </div>
+      <p><strong>①</strong> Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> ở góc phải trên.<br>
+         <strong>②</strong> Bấm <strong>Tải tiện ích đã giải nén</strong> ở góc trái → chọn thư mục <code>quet-share-extension</code>.<br>
+         <strong>③</strong> Bấm nút <strong>Chi tiết</strong> trên thẻ tiện ích vừa cài.</p>
 
-    <figure class="illus">
-      <svg viewBox="0 0 820 260" role="img" aria-label="Giao diện coccoc://extensions trên trình duyệt Cốc Cốc">
-        <rect width="820" height="260" fill="#f2f5f2"/>
-        <!-- Thanh địa chỉ Cốc Cốc -->
-        <rect x="0" y="0" width="820" height="44" fill="#dce8dc"/>
-        <rect x="86" y="8" width="520" height="28" rx="14" fill="#ffffff"/>
-        <text x="104" y="27" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#1f3a24">coccoc://extensions</text>
-        <!-- Thanh đầu trang Cốc Cốc xanh lá -->
-        <rect x="0" y="44" width="820" height="54" fill="#ffffff"/>
-        <text x="28" y="77" font-family="Segoe UI, sans-serif" font-size="19" font-weight="600" fill="#25892e">Tiện ích Cốc Cốc</text>
-        <rect x="520" y="54" width="282" height="36" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="532" y="77" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#202124">① Chế độ dành cho nhà phát triển</text>
-        <rect x="756" y="63" width="34" height="18" rx="9" fill="#2eb82e"/>
-        <circle cx="781" cy="72" r="7" fill="#ffffff"/>
-        <!-- Hàng nút -->
-        <rect x="0" y="99" width="820" height="52" fill="#ffffff"/>
-        <rect x="24" y="108" width="248" height="34" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
-        <text x="38" y="130" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#25892e">② Tải tiện ích đã giải nén</text>
-        <!-- Thẻ kết quả -->
-        <rect x="24" y="168" width="390" height="76" rx="8" fill="#ffffff" stroke="#cfe0cf"/>
-        <rect x="40" y="184" width="40" height="40" rx="8" fill="#4a2c8f"/>
-        <polyline points="50,205 58,213 71,196" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-        <text x="94" y="202" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.0.0</text>
-        <text x="94" y="223" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#25892e">Trạng thái: Đã bật ✓</text>
-      </svg>
-      <figcaption>Hình 2 (Cốc Cốc): ① Bật công tắc ở góc phải trên → ② Bấm “Tải tiện ích đã giải nén” ở góc trái.</figcaption>
-    </figure>
-  </section>
+      <figure class="illus">
+        <svg viewBox="0 0 820 268" role="img" aria-label="Giao diện coccoc://extensions trên trình duyệt Cốc Cốc">
+          <rect width="820" height="268" fill="#f2f5f2"/>
+          <rect x="0" y="0" width="820" height="42" fill="#dce8dc"/>
+          <rect x="86" y="7" width="520" height="28" rx="14" fill="#ffffff"/>
+          <text x="104" y="26" font-family="Consolas, monospace" font-size="13.5" font-weight="700" fill="#1f3a24">coccoc://extensions</text>
+          <rect x="0" y="42" width="820" height="52" fill="#ffffff"/>
+          <text x="28" y="74" font-family="Segoe UI, sans-serif" font-size="18.5" font-weight="600" fill="#25892e">Tiện ích Cốc Cốc</text>
+          <rect x="520" y="51" width="282" height="34" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="532" y="73" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#202124">① Chế độ dành cho nhà phát triển</text>
+          <rect x="756" y="59" width="34" height="18" rx="9" fill="#2eb82e"/>
+          <circle cx="781" cy="68" r="7" fill="#ffffff"/>
+          <rect x="0" y="95" width="820" height="48" fill="#ffffff"/>
+          <rect x="24" y="103" width="248" height="32" rx="6" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="38" y="124" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#25892e">② Tải tiện ích đã giải nén</text>
+          <rect x="24" y="158" width="420" height="96" rx="8" fill="#ffffff" stroke="#cfe0cf"/>
+          <rect x="40" y="174" width="40" height="40" rx="8" fill="#4a2c8f"/>
+          <polyline points="50,195 58,203 71,186" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.1.0</text>
+          <rect x="40" y="220" width="108" height="26" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
+          <text x="52" y="238" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#25892e">③ Chi tiết</text>
+        </svg>
+        <figcaption>Hình 2A (Cốc Cốc): ① Bật Chế độ nhà phát triển → ② Tải tiện ích đã giải nén → ③ Bấm “Chi tiết”.</figcaption>
+      </figure>
+    </section>
 
-  <section class="step-card">
-    <h2><span class="step" aria-hidden="true">3</span>Chọn thư mục vừa giải nén và quay lại bấm Check</h2>
-    <p>Trong hộp thoại chọn thư mục hiện ra, bấm chọn đúng thư mục <code>quet-share-extension</code> (thư mục có chứa file <code>manifest.json</code> ở Bước 1) rồi bấm <strong>Select Folder</strong>.</p>
-    <p>Sau đó quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a>: góc phải ô số 2 sẽ hiện nhãn <strong>“✓ Đã cài tiện ích v1.0.0”</strong>. Dán danh sách hội viên, dán link bài viết và bấm <strong>Check</strong>!</p>
+    <section class="step-card">
+      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Cốc Cốc (Bắt buộc)</h2>
+      <p>Trong trang <strong>Chi tiết</strong> của tiện ích trên Cốc Cốc, cuộn xuống dòng <strong>Cho phép ở chế độ ẩn danh</strong> và <strong>④ bật công tắc sang màu xanh lá</strong>. Bật xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
 
-    <figure class="illus">
-      <svg viewBox="0 0 820 190" role="img" aria-label="Hộp thoại Select Folder chọn thư mục quet-share-extension">
-        <rect width="820" height="190" fill="#f4f2f8"/>
-        <rect x="130" y="18" width="560" height="154" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
-        <rect x="130" y="18" width="560" height="30" rx="8" fill="#efe9fa"/>
-        <text x="148" y="38" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#4a2c8f">Select the extension directory (Chọn thư mục tiện ích)</text>
-        <rect x="152" y="64" width="516" height="34" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="1.5"/>
-        <text x="168" y="86" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#24212b">③ 📁 quet-share-extension   (bên trong có file manifest.json)</text>
-        <text x="156" y="146" font-family="Segoe UI, sans-serif" font-size="13" fill="#6b6676">Folder: quet-share-extension</text>
-        <rect x="524" y="126" width="144" height="32" rx="6" fill="#4a2c8f"/>
-        <text x="550" y="147" font-family="Segoe UI, sans-serif" font-size="13.5" font-weight="700" fill="#ffffff">④ Select Folder</text>
-      </svg>
-      <figcaption>Hình 3: Chọn đúng thư mục <code>quet-share-extension</code> rồi bấm <strong>Select Folder</strong>.</figcaption>
-    </figure>
-  </section>
+      <figure class="illus">
+        <svg viewBox="0 0 820 205" role="img" aria-label="Bật công tắc Cho phép ở chế độ ẩn danh trên Cốc Cốc">
+          <rect width="820" height="205" fill="#f2f5f2"/>
+          <rect x="60" y="20" width="700" height="165" rx="10" fill="#ffffff" stroke="#cfe0cf"/>
+          <text x="92" y="54" font-family="Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#25892e">← Điểm danh share bài Facebook (Chi tiết)</text>
+          <line x1="60" y1="70" x2="760" y2="70" stroke="#e2ece2"/>
+          <rect x="82" y="88" width="656" height="76" rx="8" fill="#ffe45c" stroke="#b8322a" stroke-width="2.2"/>
+          <text x="104" y="118" font-family="Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#202124">④ Cho phép ở chế độ ẩn danh</text>
+          <text x="104" y="143" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#4a4a4a">Bật xanh công tắc này để tiện ích tự mở cửa sổ ẩn danh khi bấm Check</text>
+          <rect x="676" y="114" width="42" height="22" rx="11" fill="#2eb82e"/>
+          <circle cx="707" cy="125" r="8.5" fill="#ffffff"/>
+        </svg>
+        <figcaption>Hình 2B (Cốc Cốc): ④ Bật công tắc xanh lá “Cho phép ở chế độ ẩn danh”.</figcaption>
+      </figure>
+    </section>
+  </div>
 
   <section class="faq-box">
     <h2>Xử lý nhanh khi gặp vướng mắc</h2>
     <dl>
-      <dt>1. Báo lỗi “Manifest file is missing or unreadable” khi chọn thư mục?</dt>
-      <dd>Nguyên nhân là bạn chọn nhầm file <code>.zip</code> chưa giải nén, hoặc chọn thư mục bao bên ngoài thêm một tầng. Hãy mở vào đúng tầng thư mục nhìn thấy file <code>manifest.json</code> rồi bấm <strong>Select Folder</strong>.</dd>
-      <dt>2. Cài xong quay lại trang Điểm danh vẫn thấy ghi “Chưa cài tiện ích”?</dt>
-      <dd>Hãy bấm nút <strong>“Đã cài xong — kiểm tra lại”</strong> trên trang Điểm danh (hoặc nhấn phím <code>F5</code>). Lưu ý trang Điểm danh cần mở bằng link web cố định (<code>https://yazfboy.github.io/Tool-check-Share-FB/</code>) chứ không mở bằng nháy đúp file <code>index.html</code> trên ổ cứng.</dd>
-      <dt>3. Bấm Check báo “Chưa đăng nhập Facebook”?</dt>
-      <dd>Mở <code>https://www.facebook.com</code> ngay trên chính trình duyệt (và cùng hồ sơ người dùng Chrome/Edge/Cốc Cốc) mà bạn vừa cài tiện ích, đăng nhập Facebook xong rồi quay lại bấm Check.</dd>
+      <dt>1. Báo lỗi “Tiện ích chưa được bật quyền chạy ở chế độ ẩn danh”?</dt>
+      <dd>Làm Bước 3 ở trên (vào <strong>Chi tiết</strong> của tiện ích → bật <strong>Cho phép ở chế độ ẩn danh</strong> / <strong>Cho phép trong InPrivate</strong>), sau đó quay lại trang Điểm danh bấm <strong>Check</strong> ngay mà không cần tải lại trang.</dd>
+      <dt>2. Báo lỗi “Phiên ẩn danh đang đăng nhập sẵn Facebook”?</dt>
+      <dd>Trình duyệt dùng chung bộ nhớ tạm cho mọi cửa sổ ẩn danh đang mở cùng lúc. Hãy <strong>đóng hết tất cả cửa sổ ẩn danh / InPrivate đang mở</strong> rồi bấm <strong>Check</strong> lại.</dd>
+      <dt>3. Báo lỗi “Manifest file is missing or unreadable” khi nạp thư mục?</dt>
+      <dd>Bạn đang chọn file <code>.zip</code> chưa giải nén hoặc thư mục bao ngoài thêm một tầng. Hãy mở vào đúng thư mục nhìn thấy file <code>manifest.json</code> rồi bấm <strong>Select Folder</strong>.</dd>
     </dl>
   </section>
 </main>

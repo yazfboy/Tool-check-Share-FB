@@ -141,7 +141,8 @@ button { font: inherit; }
   color: var(--ink);
 }
 .ext-pill[data-state="missing"],
-.ext-pill[data-state="outdated"] {
+.ext-pill[data-state="outdated"],
+.ext-pill[data-state="no_incognito"] {
   border-color: #e4b4b0;
   background: var(--redpen-wash);
   color: var(--redpen);

@@ -23,6 +23,8 @@
     btnSample: $('btn-sample'), btnClearMembers: $('btn-clear-members'), btnClearShares: $('btn-clear-shares'),
     postUrl: $('post-url'), btnCheck: $('btn-check'), btnCancel: $('btn-cancel'),
     extPill: $('ext-pill'), extGuide: $('ext-guide'), extGuideTitle: $('ext-guide-title'), extGuideLead: $('ext-guide-lead'),
+    extStepsInstall: $('ext-steps-install'), extStepsIncognito: $('ext-steps-incognito'),
+    btnDownloadZip: $('btn-download-zip'), linkFullGuide: $('link-full-guide'),
     btnHideGuide: $('btn-hide-guide'), btnShowGuide: $('btn-show-guide'), btnRecheckExt: $('btn-recheck-ext'),
     checkProgress: $('check-progress'), checkStage: $('check-stage'), checkNote: $('check-note'),
     checkError: $('check-error'), checkErrorTitle: $('check-error-title'), checkErrorBody: $('check-error-body'),
@@ -35,7 +37,7 @@
     panel: $('panel'), groupDesc: $('group-desc'), tableWrap: $('table-wrap'), table: $('table'), groupEmpty: $('group-empty'),
   };
 
-  const MIN_EXT_VERSION = '1.0.0';
+  const MIN_EXT_VERSION = '1.1.0';
   const WEB_TO_EXT = 'diem-danh-share:web->ext';
   const EXT_TO_WEB = 'diem-danh-share:ext->web';
 
@@ -48,7 +50,7 @@
     saveOk: true,
     pasteNote: { members: '', shares: '' },
     fromPaste: { members: false, shares: false },
-    ext: { status: 'checking', version: '' },
+    ext: { status: 'checking', version: '', incognitoAllowed: false },
     scan: { active: false, jobId: '', stage: 'idle', seenCount: 0, fbCount: '', hidden: false, startedAt: 0, timer: null },
   };
 
@@ -536,21 +538,45 @@
   function setExtState(status, version, autoOpenGuide) {
     state.ext.status = status;
     state.ext.version = version || '';
+    state.ext.incognitoAllowed = status === 'ready';
     if (!el.extPill) return;
     el.extPill.setAttribute('data-state', status);
 
     if (status === 'ready') {
-      el.extPill.textContent = '✓ Đã cài tiện ích v' + version;
+      el.extPill.textContent = '✓ Đã bật ẩn danh · v' + version;
       el.extGuide.hidden = true;
+      el.extStepsInstall.hidden = false;
+      el.extStepsIncognito.hidden = true;
+      el.btnDownloadZip.hidden = false;
+      el.linkFullGuide.setAttribute('href', 'huong-dan-cai-dat.html');
       el.btnShowGuide.hidden = false;
       el.btnShowGuide.textContent = 'Hướng dẫn tiện ích';
       return;
     }
 
+    if (status === 'no_incognito') {
+      el.extPill.textContent = 'Chưa bật chế độ ẩn danh';
+      el.extGuideTitle.textContent = 'Cần bật “Cho phép ở chế độ ẩn danh” cho tiện ích (v' + version + ')';
+      el.extGuideLead.textContent = 'Tiện ích quét bài trong cửa sổ ẩn danh không dùng nick (để Facebook hiện đủ danh sách người share). Hãy bật quyền ẩn danh 1 lần duy nhất theo trình duyệt bạn đang dùng:';
+      el.extStepsInstall.hidden = true;
+      el.extStepsIncognito.hidden = false;
+      el.btnDownloadZip.hidden = true;
+      el.linkFullGuide.setAttribute('href', 'huong-dan-cai-dat.html#buoc-an-danh');
+      if (autoOpenGuide) el.extGuide.hidden = false;
+      el.btnShowGuide.hidden = !el.extGuide.hidden;
+      el.btnShowGuide.textContent = 'Cách bật chế độ ẩn danh';
+      return;
+    }
+
+    el.extStepsInstall.hidden = false;
+    el.extStepsIncognito.hidden = true;
+    el.btnDownloadZip.hidden = false;
+    el.linkFullGuide.setAttribute('href', 'huong-dan-cai-dat.html');
+
     if (status === 'outdated') {
       el.extPill.textContent = 'Tiện ích bản cũ (v' + version + ')';
-      el.extGuideTitle.textContent = 'Tiện ích Quét share trên máy đang là bản cũ (v' + version + ' — cần v' + MIN_EXT_VERSION + '+)';
-      el.extGuideLead.textContent = 'Hãy tải gói tiện ích mới bên dưới, giải nén đè (hoặc nạp lại trong trang quản lý tiện ích) rồi bấm Kiểm tra lại:';
+      el.extGuideTitle.textContent = 'Tiện ích Quét share đang là bản cũ (v' + version + ' — cần v' + MIN_EXT_VERSION + '+ để quét ẩn danh)';
+      el.extGuideLead.textContent = 'Hãy tải gói tiện ích mới bên dưới, giải nén đè (hoặc nạp lại trong trang quản lý tiện ích), bật “Cho phép ở chế độ ẩn danh” rồi bấm Kiểm tra lại:';
       if (autoOpenGuide) el.extGuide.hidden = false;
       el.btnShowGuide.hidden = !el.extGuide.hidden;
       el.btnShowGuide.textContent = 'Cách cập nhật tiện ích';
@@ -563,8 +589,8 @@
       ? 'Cần mở trang qua link web cố định (hoặc localhost) để dùng nút Check'
       : 'Máy này chưa cài tiện ích Quét share';
     el.extGuideLead.textContent = isFile
-      ? 'Trình duyệt không gắn tiện ích vào file mở trực tiếp từ ổ cứng (file://). Hãy mở bằng link web chính thức (hoặc http://localhost) và cài tiện ích theo 4 bước dưới đây; tại đây bạn vẫn dán tay được danh sách vào ô 2:'
-      : 'Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút Check tự mở bài và lấy danh sách người share:';
+      ? 'Trình duyệt không gắn tiện ích vào file mở trực tiếp từ ổ cứng (file://). Hãy mở bằng link web chính thức (hoặc http://localhost) và cài tiện ích theo các bước dưới đây; tại đây bạn vẫn dán tay được danh sách vào ô 2:'
+      : 'Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc (và bật cho phép ở chế độ ẩn danh) để nút Check tự mở bài và lấy danh sách người share:';
     if (autoOpenGuide) el.extGuide.hidden = false;
     el.btnShowGuide.hidden = !el.extGuide.hidden;
     el.btnShowGuide.textContent = 'Cách cài tiện ích';
@@ -572,12 +598,25 @@
 
   async function detectExtension(openGuideOnMissing) {
     const domVer = document.documentElement.getAttribute('data-diem-danh-ext') || '';
-    const res = await sendExtRequest('PING', null, 450);
-    const ver = (res && res.ok && res.version) ? res.version : domVer;
+    const res = await sendExtRequest('PING', null, domVer ? 900 : 550);
+    if (!res || !res.ok) {
+      if (domVer) {
+        document.documentElement.removeAttribute('data-diem-danh-ext');
+        document.documentElement.removeAttribute('data-diem-danh-incognito');
+      }
+      setExtState('missing', '', !!openGuideOnMissing);
+      return 'missing';
+    }
+    const ver = res.version || domVer;
+    const incogAllowed = !!res.incognitoAllowed;
     if (ver) {
       if (compareSemver(ver, MIN_EXT_VERSION) < 0) {
         setExtState('outdated', ver, true);
         return 'outdated';
+      }
+      if (!incogAllowed) {
+        setExtState('no_incognito', ver, true);
+        return 'no_incognito';
       }
       setExtState('ready', ver, false);
       return 'ready';
@@ -597,12 +636,12 @@
     const fb = state.scan.fbCount ? ' · Facebook báo: ' + state.scan.fbCount : '';
     let txt;
     if (state.scan.stage === 'opening_post') {
-      txt = 'Đang mở bài viết trên Facebook… (' + elapsed + ')';
+      txt = 'Đang mở bài viết trong cửa sổ ẩn danh… (' + elapsed + ')';
     } else if (state.scan.stage === 'opening_dialog') {
       txt = 'Đang mở khung lượt chia sẻ…' + fb + ' (' + elapsed + ')';
     } else {
-      txt = 'Đang cuộn danh sách — đã thấy ' + fmt(state.scan.seenCount) + ' người' + fb + ' (' + elapsed + ')';
-      if (state.scan.hidden) txt += ' · Hãy để cửa sổ Facebook hiện trên màn hình để tải tiếp';
+      txt = 'Đang cuộn danh sách ẩn danh — đã thấy ' + fmt(state.scan.seenCount) + ' người' + fb + ' (' + elapsed + ')';
+      if (state.scan.hidden) txt += ' · Hãy để cửa sổ ẩn danh hiện trên màn hình để tải tiếp';
     }
     el.checkStage.textContent = txt;
   }
@@ -623,22 +662,32 @@
 
   function describeScanError(code, subreason, fbCount) {
     switch (code) {
-      case 'NOT_LOGGED_IN':
+      case 'INCOGNITO_NOT_ALLOWED':
         return {
-          title: 'Chưa đăng nhập Facebook trên trình duyệt này',
-          body: 'Tiện ích mở bài viết nhưng trình duyệt hiện chưa đăng nhập Facebook (hoặc phiên đăng nhập đã hết hạn). Hãy mở facebook.com ở một tab mới trên chính trình duyệt này, đăng nhập vào tài khoản Facebook của bạn, rồi quay lại bấm Check.'
+          title: 'Tiện ích chưa được bật quyền chạy ở chế độ ẩn danh',
+          body: 'Công cụ quét bài viết trong cửa sổ ẩn danh (không dùng nick Facebook), nhưng tiện ích trên máy chưa được bật quyền này. Hãy mở trang quản lý tiện ích, bấm “Chi tiết” (Details) ở tiện ích Điểm danh share bài Facebook và bật “Cho phép ở chế độ ẩn danh” (trên Edge là “Cho phép trong InPrivate”) theo hướng dẫn bên dưới, rồi bấm Check lại.'
+        };
+      case 'INCOGNITO_OPEN_FAILED':
+        return {
+          title: 'Không mở được cửa sổ ẩn danh trên trình duyệt này',
+          body: 'Trình duyệt từ chối mở cửa sổ ẩn danh (có thể do chính sách máy tính tắt chế độ ẩn danh hoặc tiện ích chưa có quyền ẩn danh). Công cụ không tự chuyển sang tab thường để bảo vệ tài khoản — hãy kiểm tra lại quyền ẩn danh của tiện ích rồi bấm Check lại.'
+        };
+      case 'INCOGNITO_LOGGED_IN':
+        return {
+          title: 'Phiên ẩn danh đang đăng nhập sẵn Facebook',
+          body: 'Cửa sổ ẩn danh vừa mở đang có sẵn một tài khoản Facebook đăng nhập (do bạn còn mở cửa sổ ẩn danh khác đã đăng nhập từ trước). Công cụ không quét bằng nick — hãy đóng HẾT tất cả cửa sổ ẩn danh / InPrivate đang mở trên trình duyệt này, rồi bấm Check lại.'
         };
       case 'INVALID_POST_URL':
         if (subreason === 'empty') {
           return {
             title: 'Link không phải bài viết (ô link đang để trống)',
-            body: 'Bạn chưa dán địa chỉ bài viết cần điểm danh. Hãy mở bài viết trên trang cá nhân Facebook, sao chép liên kết bài viết rồi dán vào ô trên trước khi bấm Check.'
+            body: 'Bạn chưa dán địa chỉ bài viết cần điểm danh. Hãy sao chép liên kết bài viết Facebook rồi dán vào ô trên trước khi bấm Check.'
           };
         }
         if (subreason === 'group') {
           return {
-            title: 'Link không phải bài viết trên trang cá nhân (đang là link Nhóm)',
-            body: 'Địa chỉ vừa dán thuộc một Nhóm Facebook, trong khi công cụ chỉ hỗ trợ bài đăng trên trang cá nhân. Hãy lấy đúng link bài viết trên trang cá nhân rồi bấm Check lại.'
+            title: 'Link không phải một bài viết cụ thể (đang là trang chủ Nhóm)',
+            body: 'Bạn vừa dán địa chỉ của cả Nhóm chứ không phải một bài viết cụ thể. Hãy mở đúng bài viết cần điểm danh, bấm Chia sẻ → Sao chép liên kết rồi dán lại.'
           };
         }
         if (subreason === 'profile') {
@@ -650,7 +699,7 @@
         if (subreason === 'story') {
           return {
             title: 'Link không phải bài viết thường (đang là link Tin / Story)',
-            body: 'Tin (Story) không có khung danh sách người chia sẻ công khai như bài viết trên trang cá nhân. Hãy dán link bài viết đăng trên trang cá nhân rồi bấm Check lại.'
+            body: 'Tin (Story) không có khung danh sách người chia sẻ công khai như bài viết thường. Hãy dán link bài viết rồi bấm Check lại.'
           };
         }
         if (subreason === 'short-domain') {
@@ -661,12 +710,12 @@
         }
         return {
           title: 'Link không phải bài viết Facebook',
-          body: 'Địa chỉ vừa nhập không phải link một bài viết trên trang cá nhân Facebook. Hãy mở bài viết trên facebook.com, bấm Chia sẻ → Sao chép liên kết (hoặc copy thanh địa chỉ của bài viết) rồi dán lại vào ô trên.'
+          body: 'Địa chỉ vừa nhập không phải link một bài viết trên Facebook. Hãy mở bài viết trên facebook.com, bấm Chia sẻ → Sao chép liên kết (hoặc copy thanh địa chỉ của bài viết) rồi dán lại vào ô trên.'
         };
       case 'POST_UNAVAILABLE':
         return {
           title: 'Bài viết không mở được hoặc không để công khai',
-          body: 'Facebook báo nội dung không hiển thị với tài khoản đang dùng — có thể link bị hỏng, bài đã xoá, hoặc bài đang để chế độ Chỉ mình tôi / Bạn bè (mà tài khoản đang quét chưa kết bạn). Hãy kiểm tra bài viết trên Facebook và đảm bảo bài để chế độ Công khai rồi bấm Check lại.'
+          body: 'Ở chế độ ẩn danh không đăng nhập, Facebook không cho hiển thị bài viết này — có thể link hỏng, bài đã xoá, hoặc bài đang để chế độ Bạn bè / Chỉ mình tôi / Nhóm riêng tư. Hãy kiểm tra và đảm bảo bài viết để chế độ Công khai rồi bấm Check lại.'
         };
       case 'NO_SHARES':
         if (subreason === 'only-author') {
@@ -684,7 +733,7 @@
       case 'NO_SHARE_DIALOG':
         return {
           title: 'Không thấy khung “lượt chia sẻ” của bài viết',
-          body: 'Tiện ích đã mở bài viết nhưng không mở được khung danh sách người chia sẻ (nút lượt chia sẻ không phản hồi hoặc khung bị đóng giữa chừng). Hãy kiểm tra trên Facebook xem dòng “… lượt chia sẻ” của bài có mở được không rồi bấm Check lại; nếu cần gấp vẫn có thể dán tay danh sách vào ô dự phòng bên dưới.'
+          body: 'Tiện ích đã mở bài viết trong cửa sổ ẩn danh nhưng không mở được khung danh sách người chia sẻ (nút lượt chia sẻ không phản hồi hoặc khung bị đóng giữa chừng). Hãy bấm Check thử lại; nếu cần gấp vẫn có thể dán tay danh sách vào ô dự phòng bên dưới.'
         };
       case 'UNRECOGNIZED_UI':
         return {
@@ -694,7 +743,7 @@
       case 'TIMEOUT':
         return {
           title: 'Quá thời gian chờ phản hồi từ Facebook',
-          body: 'Đã hết thời gian chờ mà trang bài viết hoặc danh sách chia sẻ vẫn chưa tải xong (do mạng chậm, cửa sổ Facebook bị che khuất/thu nhỏ làm ngừng tải, hoặc bài quá lớn). Tab Facebook đã được đóng tự động. Hãy kiểm tra mạng, giữ cửa sổ Facebook hiện trên màn hình rồi bấm Check lại.'
+          body: 'Đã hết thời gian chờ mà trang bài viết hoặc danh sách chia sẻ vẫn chưa tải xong (do mạng chậm, cửa sổ ẩn danh bị thu nhỏ/che khuất làm ngừng tải, hoặc bài quá lớn). Cửa sổ ẩn danh đã được đóng tự động. Hãy kiểm tra mạng, giữ cửa sổ ẩn danh hiện trên màn hình rồi bấm Check lại.'
         };
       case 'BUSY':
         return {
@@ -709,7 +758,7 @@
       default:
         return {
           title: 'Không liên lạc được với tiện ích Quét share',
-          body: 'Tiện ích vừa được cài lại hoặc tạm ngưng. Hãy nhấn F5 tải lại trang web này rồi bấm Check lại.'
+          body: 'Tiện ích vừa được tải lại hoặc tạm ngưng. Hãy bấm Check lại (hoặc nhấn F5 tải lại trang nếu vẫn chưa được).'
         };
     }
   }
@@ -760,6 +809,9 @@
 
     const extStatus = await detectExtension(true);
     if (extStatus !== 'ready') {
+      if (extStatus === 'no_incognito') {
+        showScanError('INCOGNITO_NOT_ALLOWED');
+      }
       el.extGuide.hidden = false;
       el.btnShowGuide.hidden = true;
       el.extGuide.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
@@ -771,13 +823,20 @@
 
     const customOpts = window.__DIEM_DANH_SCAN_OPTIONS__ || null;
     const res = await sendExtRequest('START_SCAN', { postUrl: rawUrl, options: customOpts }, 5000);
-    if (!state.scan.active) return; // Người dùng đã bấm Huỷ ngay lập tức
+    if (!state.scan.active) return;
 
     if (!res || !res.ok) {
       exitScanningUi();
+      if (res && res.code === 'INCOGNITO_NOT_ALLOWED') {
+        setExtState('no_incognito', state.ext.version || MIN_EXT_VERSION, true);
+        showScanError('INCOGNITO_NOT_ALLOWED');
+        el.extGuide.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
+        return;
+      }
       if (!res || res.code === 'NO_EXT_RESPONSE' || res.code === 'EXT_DISCONNECTED') {
-        await detectExtension(true);
-        if (state.ext.status !== 'ready') return;
+        const afterDetect = await detectExtension(true);
+        if (afterDetect === 'no_incognito') showScanError('INCOGNITO_NOT_ALLOWED');
+        if (afterDetect !== 'ready') return;
       }
       showScanError((res && res.code) || 'EXT_DISCONNECTED', res && res.subreason, res && res.fbCount);
       return;
@@ -794,7 +853,7 @@
     el.btnCancel.textContent = 'Đang huỷ…';
     await sendExtRequest('CANCEL_SCAN', null, 3000);
     exitScanningUi();
-    showCheckNote('Đã huỷ quét và đóng tab Facebook. Trang đã về trạng thái chờ.');
+    showCheckNote('Đã huỷ quét và đóng cửa sổ ẩn danh. Trang đã về trạng thái chờ.');
   }
 
   window.addEventListener('message', (ev) => {
@@ -803,8 +862,20 @@
 
     if (msg.type === 'EXT_READY') {
       const ver = msg.version || document.documentElement.getAttribute('data-diem-danh-ext') || '';
+      const incog = typeof msg.incognitoAllowed === 'boolean'
+        ? msg.incognitoAllowed
+        : document.documentElement.getAttribute('data-diem-danh-incognito') === '1';
       if (ver) {
-        setExtState(compareSemver(ver, MIN_EXT_VERSION) < 0 ? 'outdated' : 'ready', ver, compareSemver(ver, MIN_EXT_VERSION) < 0);
+        if (compareSemver(ver, MIN_EXT_VERSION) < 0) {
+          setExtState('outdated', ver, true);
+        } else if (!incog) {
+          setExtState('no_incognito', ver, true);
+        } else {
+          setExtState('ready', ver, false);
+          if (!el.checkError.hidden && /ẩn danh/i.test(el.checkErrorTitle.textContent)) {
+            clearCheckMessages();
+          }
+        }
       }
       return;
     }
@@ -830,7 +901,7 @@
     if (msg.type === 'SCAN_TAB_CLOSED') {
       if (!state.scan.active) return;
       exitScanningUi();
-      showCheckNote('Cửa sổ bài viết Facebook đã đóng trước khi quét xong. Trang đã về trạng thái chờ.');
+      showCheckNote('Cửa sổ ẩn danh đã đóng trước khi quét xong. Trang đã về trạng thái chờ.');
       return;
     }
 
@@ -839,10 +910,12 @@
       if (msg.jobId && state.scan.jobId && msg.jobId !== state.scan.jobId) return;
       exitScanningUi();
       if (!msg.ok) {
+        if (msg.code === 'INCOGNITO_NOT_ALLOWED') {
+          setExtState('no_incognito', state.ext.version || MIN_EXT_VERSION, true);
+        }
         showScanError(msg.code || 'UNRECOGNIZED_UI', msg.subreason || '', msg.fbCount || '');
         return;
       }
-      // Đưa dữ liệu người share vào đúng ô #shares và phát sự kiện input theo hợp đồng Phase 1.
       el.shares.value = msg.tsv || '';
       state.pasteNote.shares = '';
       el.shares.dispatchEvent(new Event('input', { bubbles: true }));
@@ -850,8 +923,8 @@
       applyShares();
       render();
       showCheckNote(
-        'Đã quét xong: thấy ' + fmt(msg.count || state.shares.sharers.length) + ' người share công khai' +
-        (msg.fbCount ? ' (Facebook báo: ' + msg.fbCount + ')' : '') + '. Tab Facebook đã tự đóng.'
+        'Đã quét xong trong cửa sổ ẩn danh: thấy ' + fmt(msg.count || state.shares.sharers.length) + ' người share công khai' +
+        (msg.fbCount ? ' (Facebook báo: ' + msg.fbCount + ')' : '') + '. Cửa sổ ẩn danh đã tự đóng.'
       );
       if (state.members.rows.length > 0) {
         el.summary.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' });
@@ -877,7 +950,12 @@
   });
   el.btnRecheckExt.addEventListener('click', async () => {
     const st = await detectExtension(true);
-    if (st === 'ready') showCheckNote('Đã kết nối tiện ích Quét share v' + state.ext.version + '. Bạn có thể bấm Check ngay.');
+    if (st === 'ready') {
+      clearCheckMessages();
+      showCheckNote('Đã kết nối tiện ích Quét share v' + state.ext.version + ' (đã bật ẩn danh). Bạn có thể bấm Check ngay.');
+    } else if (st === 'no_incognito') {
+      showScanError('INCOGNITO_NOT_ALLOWED');
+    }
   });
 
   // ---------- Khởi động ----------

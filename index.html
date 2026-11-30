@@ -15,8 +15,8 @@
 <header class="masthead">
   <div class="wrap">
     <h1>Điểm danh share</h1>
-    <p class="lede">Dán danh sách hội viên và link bài viết Facebook rồi bấm <strong>Check</strong>. Tiện ích tự mở bài, cuộn khung lượt chia sẻ công khai và đối chiếu ngay.</p>
-    <p class="privacy">Mọi thứ chạy trên máy này. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
+    <p class="lede">Dán danh sách hội viên và link bài viết Facebook rồi bấm <strong>Check</strong>. Tiện ích tự mở cửa sổ ẩn danh (không cần tài khoản), cuộn khung lượt chia sẻ công khai và đối chiếu ngay.</p>
+    <p class="privacy">Mọi thứ chạy trên máy này, không dùng nick Facebook của bạn. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
   </div>
 </header>
 
@@ -41,7 +41,7 @@
         <label for="post-url"><span class="step" aria-hidden="true">2</span>Bài viết &amp; người đã share</label>
         <span class="ext-pill" id="ext-pill" data-state="checking">Đang kiểm tra tiện ích…</span>
       </div>
-      <p class="hint" id="post-hint">Dán link bài viết trên trang cá nhân Facebook rồi bấm <strong>Check</strong> (cần đăng nhập sẵn Facebook trên trình duyệt này).</p>
+      <p class="hint" id="post-hint">Dán link bài viết công khai trên Facebook rồi bấm <strong>Check</strong>. Tiện ích quét trong cửa sổ ẩn danh riêng nên không đụng tới phiên Facebook bạn đang đăng nhập.</p>
 
       <div class="check-box">
         <div class="check-row">
@@ -70,17 +70,23 @@
             <strong id="ext-guide-title">Máy này chưa cài tiện ích Quét share</strong>
             <button type="button" class="btn-text" id="btn-hide-guide">Thu gọn</button>
           </div>
-          <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút <strong>Check</strong> tự lấy danh sách người share:</p>
-          <ol class="ext-steps">
+          <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc (và bật cho phép chạy ẩn danh) để nút <strong>Check</strong> tự lấy danh sách người share:</p>
+          <ol class="ext-steps" id="ext-steps-install">
             <li>Bấm <a href="extension/quet-share-extension.zip" download="quet-share-extension.zip"><strong>Tải gói tiện ích (.zip)</strong></a> về máy rồi <strong>Giải nén (Extract All)</strong> ra một thư mục.</li>
-            <li>Mở trang quản lý tiện ích của trình duyệt: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
-            <li>Bật công tắc <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
-            <li>Quay lại trang này bấm <strong>Kiểm tra lại tiện ích</strong> (hoặc tải lại trang F5) rồi bấm <strong>Check</strong>.</li>
+            <li>Mở trang quản lý tiện ích: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
+            <li>Bật <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
+            <li>Bấm nút <strong>Chi tiết</strong> (<em>Details</em>) trên thẻ tiện ích vừa cài → bật <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>; trên Edge là <strong>Cho phép trong InPrivate</strong>).</li>
+            <li>Quay lại trang này bấm <strong>Check</strong>.</li>
+          </ol>
+          <ol class="ext-steps" id="ext-steps-incognito" hidden>
+            <li><strong>Trên Chrome / Cốc Cốc:</strong> mở tab <code>chrome://extensions</code> (hoặc <code>coccoc://extensions</code>) → bấm nút <strong>Chi tiết</strong> (<em>Details</em>) ở thẻ <em>Điểm danh share bài Facebook</em> → kéo xuống bật công tắc <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>).</li>
+            <li><strong>Trên Microsoft Edge:</strong> mở tab <code>edge://extensions</code> → bấm <strong>Chi tiết</strong> (<em>Details</em>) ở tiện ích <em>Điểm danh share bài Facebook</em> → tích chọn ô <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>).</li>
+            <li>Bật xong, quay lại ngay trang này bấm <strong>Check</strong> (không cần tải lại trang).</li>
           </ol>
           <div class="ext-guide-actions">
-            <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
-            <a class="btn btn-sm" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
-            <button type="button" class="btn-text" id="btn-recheck-ext">Đã cài xong — kiểm tra lại</button>
+            <a class="btn btn-primary btn-sm" id="btn-download-zip" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
+            <a class="btn btn-sm" id="link-full-guide" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
+            <button type="button" class="btn-text" id="btn-recheck-ext">Đã bật xong — kiểm tra lại</button>
           </div>
         </div>
       </div>
