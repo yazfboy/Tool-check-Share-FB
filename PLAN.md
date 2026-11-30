@@ -5,7 +5,7 @@
 
 **Trải nghiệm phải đạt:** mở web điểm danh → dán link bài + danh sách hội viên → bấm Check → ra kết quả. Người dùng **không phải thao tác gì bên Facebook**.
 
-**Người dùng:** chủ tool và vài người trong team, trình duyệt nhân Chrome (Chrome, Edge, Cốc Cốc) trên máy tính, đã đăng nhập Facebook sẵn trong chính trình duyệt đó, đã cài extension một lần.
+**Người dùng:** chủ tool và vài người trong team, trình duyệt nhân Chrome (Chrome, Edge, Cốc Cốc) trên máy tính. Đã cài extension một lần và bật cho extension chạy ở chế độ ẩn danh. Không cần đăng nhập Facebook (từ Phase 4).
 
 **In-scope (đợt này):**
 - Web điểm danh mở bằng link cố định:
@@ -14,9 +14,9 @@
   - Hiện kết quả **X/Y hội viên đã share** và 5 nhóm: đã share / khớp theo tên cần kiểm tra / chưa thấy share công khai / link hội viên lỗi / người share ngoài danh sách.
   - Copy kết quả dán được sang Excel/Google Sheets.
 - Extension cài tay một lần. Khi web bấm Check, extension:
-  - Mở bài trong trình duyệt đó, bằng phiên Facebook có sẵn.
+  - Mở bài trong cửa sổ ẩn danh, không đăng nhập Facebook (từ Phase 4).
   - Mở khung "lượt chia sẻ", cuộn hết danh sách, gom người share.
-  - Đóng tab đã mở và trả kết quả về web.
+  - Đóng cửa sổ ẩn danh và trả kết quả về web.
 - Web hiện tiến độ quét, cho huỷ giữa chừng, báo lỗi rõ ràng. Web phát hiện máy chưa cài extension và chỉ cách cài.
 - Hướng dẫn cài extension và cách dùng cho người không rành kỹ thuật.
 
@@ -54,7 +54,10 @@
   - Chỉ lấy người đã share: không lấy người được tag trong lời share, tác giả bài gốc, người comment.
   - Có độ trễ ngẫu nhiên giữa các lần cuộn; tự dừng khi hết danh sách; huỷ được và vẫn giữ phần đã quét.
 - **Kết quả là "theo những gì Facebook cho thấy":** khung lượt chia sẻ thường ít hơn con số share Facebook báo. Trang kết quả ghi thời điểm quét, số người tool thấy, và số lượt share Facebook báo nếu đọc được.
-- **Ai quét:** ai trong team cũng được, bằng nick Facebook của chính họ. Mỗi nick có thể thấy hơi khác nhau.
+- **Quét bằng cửa sổ ẩn danh (từ Phase 4):**
+  - Giao diện Facebook trên máy tính khi đã đăng nhập có thể giấu danh sách người share. Giao diện cho khách (chưa đăng nhập) vẫn hiện đủ share công khai và không giới hạn cuộn (chủ tool đã thử).
+  - Không dùng nick nào: không rủi ro bị khoá nick, và ai trong team quét cũng ra cùng kết quả.
+  - Không tự chuyển sang quét bằng tab đã đăng nhập khi ẩn danh lỗi; báo lỗi rõ ràng cho người dùng.
 - **Nơi đặt web:** GitHub Pages, tài khoản GitHub của chủ tool (cần ở Phase 3).
 - **Quy mô (giả định):** ≤ 3.000 hội viên, ≤ 2.000 lượt share mỗi bài; thử trên bài nhiều share nhất đang có.
 - **Để builder tự quyết:** cách web nói chuyện với extension, cách extension mở bài và tìm khung lượt chia sẻ, cấu trúc code, giao diện cụ thể. Không thêm thư viện ngoài nếu không cần (STATUS mục 4).
@@ -72,4 +75,5 @@
   - Trả nợ còn lại của Phase 1.
   - Nghiệm thu trên Facebook thật: chủ tool chạy, và một người trong team chưa từng dùng tự cài và tự ra được kết quả.
   - **Rủi ro do gộp:** phần nhận diện chỉ được kiểm trên Facebook thật ở cuối phase. Nếu fail, phải sửa phần nhận diện rồi nghiệm thu lại.
-- *(Đợt sau)* **Phase 4 — Check tag bạn bè** — phụ thuộc Phase 3.
+- **Phase 4 — Quét bằng cửa sổ ẩn danh** — phụ thuộc Phase 3. Extension quét trong cửa sổ ẩn danh thay vì tab đã đăng nhập. Hướng dẫn cài thêm bước bật chế độ ẩn danh. Coder tự nghiệm thu trên Facebook thật (không cần nick) và tự sửa lỗi đến khi pass.
+- *(Đợt sau)* **Phase 5 — Check tag bạn bè** — phụ thuộc Phase 4.
