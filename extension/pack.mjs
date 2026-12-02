@@ -14,6 +14,7 @@ export const FILES = [
   'background.js',
   'bridge.js',
   'fb-scan.js',
+  'fb-verify.js',
   'icons/icon16.png',
   'icons/icon48.png',
   'icons/icon128.png'

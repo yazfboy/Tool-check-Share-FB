@@ -154,12 +154,19 @@
       return;
     }
 
-    if (msg.type === 'START_SCAN' || msg.type === 'CANCEL_SCAN') {
+    if (
+      msg.type === 'START_SCAN' ||
+      msg.type === 'CANCEL_SCAN' ||
+      msg.type === 'START_VERIFY_LINKS' ||
+      msg.type === 'CANCEL_VERIFY_LINKS'
+    ) {
       try {
         chrome.runtime.sendMessage({
           type: msg.type,
           reqId: reqId,
           postUrl: msg.postUrl || '',
+          origUrl: msg.origUrl || '',
+          items: Array.isArray(msg.items) ? msg.items : null,
           options: msg.options || null,
           appToken: 'tool-check-share-fb'
         }, function (res) {

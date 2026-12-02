@@ -1,4 +1,4 @@
-// Kiểm thử logic & an toàn của tiện ích mở rộng (Phase 4 — quét bằng cửa sổ ẩn danh).
+// Kiểm thử logic & an toàn của tiện ích mở rộng (Phase 4 cập nhật — kiểm link share hội viên nộp + giữ nguyên quét khung lượt chia sẻ).
 // Chạy: node --test tests/extension.test.js
 'use strict';
 const test = require('node:test');
@@ -11,10 +11,10 @@ const bg = require('../extension/background.js');
 const ROOT = path.join(__dirname, '..');
 const EXT_DIR = path.join(ROOT, 'extension');
 
-test('manifest.json v1.1.0: cấu hình incognito spanning và chỉ xin quyền tối thiểu', () => {
+test('manifest.json v1.2.0: cấu hình incognito spanning và chỉ xin quyền tối thiểu', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.version, '1.1.0');
+  assert.equal(manifest.version, '1.2.0');
   assert.equal(manifest.incognito, 'spanning');
   assert.deepEqual(manifest.permissions, ['scripting']);
   for (const hp of manifest.host_permissions) {
@@ -38,8 +38,8 @@ test('manifest.json v1.1.0: cấu hình incognito spanning và chỉ xin quyền
   }
 });
 
-test('mã nguồn tiện ích không đọc cookie/storage, không gọi mạng, không dùng innerHTML/eval, không tự mở tab thường', () => {
-  for (const file of ['background.js', 'bridge.js', 'fb-scan.js']) {
+test('mã nguồn tiện ích không đọc cookie/storage, không gọi mạng, không dùng innerHTML/eval, không dùng chrome.tabs.create', () => {
+  for (const file of ['background.js', 'bridge.js', 'fb-scan.js', 'fb-verify.js']) {
     const src = fs.readFileSync(path.join(EXT_DIR, file), 'utf8')
       .split(/\r?\n/)
       .filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l))
@@ -49,7 +49,7 @@ test('mã nguồn tiện ích không đọc cookie/storage, không gọi mạng,
       [/\beval\s*\(|new Function\s*\(/, 'eval / new Function'],
       [/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/, 'gửi request mạng'],
       [/document\.cookie|chrome\.cookies|localStorage|sessionStorage|indexedDB/, 'đọc/ghi cookie hoặc kho lưu trữ'],
-      [/chrome\.tabs\.create\b/, 'mở tab thường ngoài cửa sổ ẩn danh'],
+      [/chrome\.tabs\.create\b/, 'mở tab ngoài cửa sổ riêng của tiện ích'],
     ];
     for (const [re, why] of banned) {
       assert.ok(!re.test(src), file + ' chứa mẫu bị cấm (' + why + '): ' + re);
@@ -98,7 +98,11 @@ test('validatePostUrl nhận đúng các dạng link bài viết công khai (k�
     ['https://www.facebook.com/groups/381262060347025/permalink/1687000729773145/', 'https://www.facebook.com/groups/381262060347025/permalink/1687000729773145/'],
     ['https://www.facebook.com/groups/123456/posts/789/', 'https://www.facebook.com/groups/123456/posts/789/'],
     ['https://www.facebook.com/permalink.php?story_fbid=pfbid01&id=100012345', 'https://www.facebook.com/permalink.php?story_fbid=pfbid01&id=100012345'],
+    ['https://www.facebook.com/story.php?story_fbid=pfbid01AbCdEfGh&id=100012345', 'https://www.facebook.com/story.php?story_fbid=pfbid01AbCdEfGh&id=100012345'],
     ['https://www.facebook.com/photo/?fbid=12345&set=a.1', 'https://www.facebook.com/photo/?fbid=12345&set=a.1'],
+    ['https://www.facebook.com/MTP.Fan/photos/a.123456/789012345/', 'https://www.facebook.com/MTP.Fan/photos/a.123456/789012345/'],
+    ['https://www.facebook.com/share/v/1AbCdEf/', 'https://www.facebook.com/share/v/1AbCdEf/'],
+    ['https://www.facebook.com/share/r/1AbCdEf/', 'https://www.facebook.com/share/r/1AbCdEf/'],
     ['https://www.facebook.com/watch/?v=987654', 'https://www.facebook.com/watch/?v=987654'],
     ['https://www.facebook.com/reel/123456789', 'https://www.facebook.com/reel/123456789'],
   ];

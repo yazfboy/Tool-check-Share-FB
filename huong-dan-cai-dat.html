@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Hướng dẫn cài đặt &amp; bật ẩn danh tiện ích Điểm danh share (Chrome, Edge, Cốc Cốc)</title>
+<title>Hướng dẫn cài đặt tiện ích Điểm danh share (Chrome, Edge, Cốc Cốc)</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/diem-danh.css">
 <link rel="stylesheet" href="css/huong-dan.css">
@@ -14,8 +14,8 @@
 <header class="masthead">
   <div class="guide-wrap">
     <a class="guide-back" href="index.html">← Quay về trang Điểm danh share</a>
-    <h1>Hướng dẫn cài &amp; bật chế độ ẩn danh</h1>
-    <p class="lede">Cài một lần duy nhất trên máy tính (khoảng 1 phút). Tiện ích mở bài viết trong <strong>cửa sổ ẩn danh không đăng nhập</strong> nên hiện đủ danh sách người share và không đụng tới nick Facebook của bạn.</p>
+    <h1>Hướng dẫn cài đặt tiện ích</h1>
+    <p class="lede">Cài một lần duy nhất trên máy tính (khoảng 1 phút). Ở chế độ chính <strong>Kiểm link share hội viên nộp</strong>, tiện ích chỉ cần cài xong Bước 2 là chạy được ngay (dùng trình duyệt đang đăng nhập Facebook, chỉ xem không thao tác). Bước 3 (bật chế độ ẩn danh) chỉ cần nếu bạn muốn dùng thêm chế độ cũ <em>Quét khung lượt chia sẻ</em>.</p>
   </div>
 </header>
 
@@ -24,14 +24,14 @@
     <h2><span class="step" aria-hidden="true">1</span>Tải file tiện ích và giải nén ra thư mục</h2>
     <p>Bấm nút bên dưới để tải file <code>quet-share-extension.zip</code> về máy, sau đó bấm <strong>chuột phải</strong> vào file vừa tải → chọn <strong>Extract All…</strong> (hoặc <em>Giải nén tại đây / Extract to quet-share-extension\</em>).</p>
     <p>
-      <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải gói tiện ích quet-share-extension.zip (v1.1.0)</a>
+      <a class="btn btn-primary btn-sm" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải gói tiện ích quet-share-extension.zip (v1.2.0)</a>
     </p>
-    <p class="muted">Lưu ý: Đặt thư mục đã giải nén ở nơi cố định (ví dụ ổ D hoặc thư mục Tài liệu). Đừng xoá thư mục này sau khi cài.</p>
+    <p class="muted">Lưu ý: Đặt thư mục đã giải nén ở nơi cố định (ví dụ ổ D hoặc thư mục Tài liệu). Đừng xoá thư mục này sau khi cài. Nếu máy đang cài bản cũ, giải nén đè lên thư mục cũ rồi bấm nút tải lại (↻) trên thẻ tiện ích.</p>
 
     <figure class="illus">
-      <svg viewBox="0 0 820 230" role="img" aria-label="Minh hoạ bước giải nén file quet-share-extension.zip">
-        <rect width="820" height="230" fill="#f4f2f8"/>
-        <rect x="24" y="22" width="356" height="186" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
+      <svg viewBox="0 0 820 242" role="img" aria-label="Minh hoạ bước giải nén file quet-share-extension.zip">
+        <rect width="820" height="242" fill="#f4f2f8"/>
+        <rect x="24" y="22" width="356" height="198" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
         <rect x="24" y="22" width="356" height="32" rx="8" fill="#efe9fa"/>
         <text x="40" y="43" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#4a2c8f">Thư mục Downloads (Tải xuống)</text>
         <rect x="42" y="70" width="320" height="34" rx="5" fill="#e8f0fe" stroke="#4a2c8f" stroke-width="1.2"/>
@@ -41,16 +41,17 @@
         <rect x="174" y="129" width="182" height="28" rx="4" fill="#ffe45c"/>
         <text x="184" y="148" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#24212b">① Extract All... (Giải nén)</text>
         <text x="184" y="177" font-family="Segoe UI, sans-serif" font-size="12.5" fill="#6b6676">Properties</text>
-        <line x1="395" y1="115" x2="435" y2="115" stroke="#4a2c8f" stroke-width="3"/>
-        <polygon points="435,108 449,115 435,122" fill="#4a2c8f"/>
-        <rect x="462" y="22" width="334" height="186" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
+        <line x1="395" y1="121" x2="435" y2="121" stroke="#4a2c8f" stroke-width="3"/>
+        <polygon points="435,114 449,121 435,128" fill="#4a2c8f"/>
+        <rect x="462" y="22" width="334" height="198" rx="8" fill="#ffffff" stroke="#cfc5e3" stroke-width="1.5"/>
         <rect x="462" y="22" width="334" height="32" rx="8" fill="#efe9fa"/>
         <text x="478" y="43" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#4a2c8f">Bên trong thư mục quet-share-extension\</text>
-        <text x="484" y="80" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="#b8322a">✓ manifest.json</text>
-        <text x="484" y="106" font-family="Consolas, monospace" font-size="13" fill="#24212b">  background.js</text>
-        <text x="484" y="130" font-family="Consolas, monospace" font-size="13" fill="#24212b">  bridge.js</text>
-        <text x="484" y="154" font-family="Consolas, monospace" font-size="13" fill="#24212b">  fb-scan.js</text>
-        <text x="484" y="178" font-family="Consolas, monospace" font-size="13" fill="#24212b">📁 icons</text>
+        <text x="484" y="78" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="#b8322a">✓ manifest.json</text>
+        <text x="484" y="102" font-family="Consolas, monospace" font-size="13" fill="#24212b">  background.js</text>
+        <text x="484" y="124" font-family="Consolas, monospace" font-size="13" fill="#24212b">  bridge.js</text>
+        <text x="484" y="146" font-family="Consolas, monospace" font-size="13" fill="#24212b">  fb-verify.js</text>
+        <text x="484" y="168" font-family="Consolas, monospace" font-size="13" fill="#24212b">  fb-scan.js</text>
+        <text x="484" y="192" font-family="Consolas, monospace" font-size="13" fill="#24212b">📁 icons</text>
       </svg>
       <figcaption>Hình 1: Sau khi giải nén, bên trong thư mục <code>quet-share-extension</code> phải nhìn thấy trực tiếp file <code>manifest.json</code>.</figcaption>
     </figure>
@@ -94,7 +95,7 @@
           <rect x="24" y="158" width="420" height="96" rx="8" fill="#ffffff" stroke="#dadce0"/>
           <rect x="40" y="174" width="40" height="40" rx="8" fill="#4a2c8f"/>
           <polyline points="50,195 58,203 71,186" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.1.0</text>
+          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.2.0</text>
           <rect x="40" y="220" width="126" height="26" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
           <text x="52" y="238" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#1a73e8">③ Chi tiết (Details)</text>
           <rect x="392" y="224" width="34" height="18" rx="9" fill="#1a73e8"/>
@@ -105,8 +106,8 @@
     </section>
 
     <section class="step-card">
-      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Chrome (Bắt buộc)</h2>
-      <p>Trong trang <strong>Chi tiết</strong> của tiện ích vừa mở, cuộn xuống tìm dòng <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>) và <strong>④ bật công tắc sang phải</strong> như hình dưới. Bật xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
+      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Chrome (Tuỳ chọn — chỉ cho chế độ quét cũ)</h2>
+      <p>Nếu bạn chỉ dùng chế độ chính <strong>Kiểm link share hội viên nộp</strong> thì <strong>không cần bước này</strong> — quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> và bấm <strong>Check</strong> ngay. Chỉ làm bước này nếu muốn dùng chế độ <em>Quét khung lượt chia sẻ</em>: trong trang <strong>Chi tiết</strong>, cuộn xuống dòng <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>) và <strong>④ bật công tắc sang phải</strong>.</p>
 
       <figure class="illus">
         <svg viewBox="0 0 820 205" role="img" aria-label="Bật công tắc Cho phép ở chế độ ẩn danh trên Chrome">
@@ -158,7 +159,7 @@
           <rect x="278" y="116" width="518" height="106" rx="8" fill="#ffffff" stroke="#d8d8d8"/>
           <rect x="296" y="134" width="40" height="40" rx="8" fill="#4a2c8f"/>
           <polyline points="306,155 314,163 327,146" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="350" y="153" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#1b1a19">Điểm danh share bài Facebook  1.1.0</text>
+          <text x="350" y="153" font-family="Segoe UI, sans-serif" font-size="14.5" font-weight="700" fill="#1b1a19">Điểm danh share bài Facebook  1.2.0</text>
           <rect x="350" y="182" width="138" height="28" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
           <text x="362" y="201" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#0078d4">③ Chi tiết (Details)</text>
         </svg>
@@ -167,8 +168,8 @@
     </section>
 
     <section class="step-card">
-      <h2><span class="step" aria-hidden="true">3</span>Tích chọn “Cho phép trong InPrivate” trên Edge (Bắt buộc)</h2>
-      <p>Trong trang <strong>Chi tiết</strong> trên Edge, tìm ô vuông <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>) và <strong>④ bấm tích chọn (✓)</strong>. Tích xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
+      <h2><span class="step" aria-hidden="true">3</span>Tích chọn “Cho phép trong InPrivate” trên Edge (Tuỳ chọn — chỉ cho chế độ quét cũ)</h2>
+      <p>Nếu bạn chỉ dùng chế độ chính <strong>Kiểm link share hội viên nộp</strong> thì <strong>không cần bước này</strong> — quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> và bấm <strong>Check</strong> ngay. Chỉ làm bước này nếu muốn dùng chế độ <em>Quét khung lượt chia sẻ</em>: trong trang <strong>Chi tiết</strong> trên Edge, tích chọn (✓) ô <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>).</p>
 
       <figure class="illus">
         <svg viewBox="0 0 820 205" role="img" aria-label="Tích chọn Cho phép trong InPrivate trên Microsoft Edge">
@@ -219,7 +220,7 @@
           <rect x="24" y="158" width="420" height="96" rx="8" fill="#ffffff" stroke="#cfe0cf"/>
           <rect x="40" y="174" width="40" height="40" rx="8" fill="#4a2c8f"/>
           <polyline points="50,195 58,203 71,186" fill="none" stroke="#ffe45c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.1.0</text>
+          <text x="94" y="191" font-family="Segoe UI, sans-serif" font-size="14" font-weight="700" fill="#202124">Điểm danh share bài Facebook  1.2.0</text>
           <rect x="40" y="220" width="108" height="26" rx="5" fill="#ffe45c" stroke="#b8322a" stroke-width="2"/>
           <text x="52" y="238" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#25892e">③ Chi tiết</text>
         </svg>
@@ -228,8 +229,8 @@
     </section>
 
     <section class="step-card">
-      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Cốc Cốc (Bắt buộc)</h2>
-      <p>Trong trang <strong>Chi tiết</strong> của tiện ích trên Cốc Cốc, cuộn xuống dòng <strong>Cho phép ở chế độ ẩn danh</strong> và <strong>④ bật công tắc sang màu xanh lá</strong>. Bật xong, quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> bấm <strong>Check</strong>!</p>
+      <h2><span class="step" aria-hidden="true">3</span>Bật “Cho phép ở chế độ ẩn danh” trên Cốc Cốc (Tuỳ chọn — chỉ cho chế độ quét cũ)</h2>
+      <p>Nếu bạn chỉ dùng chế độ chính <strong>Kiểm link share hội viên nộp</strong> thì <strong>không cần bước này</strong> — quay lại <a href="index.html"><strong>trang Điểm danh share</strong></a> và bấm <strong>Check</strong> ngay. Chỉ làm bước này nếu muốn dùng chế độ <em>Quét khung lượt chia sẻ</em>: trong trang <strong>Chi tiết</strong> trên Cốc Cốc, bật xanh công tắc <strong>Cho phép ở chế độ ẩn danh</strong>.</p>
 
       <figure class="illus">
         <svg viewBox="0 0 820 205" role="img" aria-label="Bật công tắc Cho phép ở chế độ ẩn danh trên Cốc Cốc">
@@ -251,11 +252,13 @@
   <section class="faq-box">
     <h2>Xử lý nhanh khi gặp vướng mắc</h2>
     <dl>
-      <dt>1. Báo lỗi “Tiện ích chưa được bật quyền chạy ở chế độ ẩn danh”?</dt>
+      <dt>1. Web báo “Đang dùng bản cũ, cần cập nhật lên v1.2.0”?</dt>
+      <dd>Tải lại file <code>quet-share-extension.zip (v1.2.0)</code> ở Bước 1, giải nén đè lên thư mục tiện ích cũ rồi bấm nút tải lại (↻) trên thẻ tiện ích trong <code>chrome://extensions</code> (hoặc <code>edge://extensions</code>), sau đó tải lại trang Điểm danh.</dd>
+      <dt>2. Kiểm link share hội viên nộp có cần bật chế độ ẩn danh không?</dt>
+      <dd><strong>Không.</strong> Chế độ <em>Kiểm link share hội viên nộp</em> mở từng link bằng cửa sổ thường (đang đăng nhập Facebook, chỉ đọc bài chứ không like/comment/đăng gì), nên cài xong Bước 2 là bấm <strong>Check</strong> được ngay.</dd>
+      <dt>3. Báo lỗi “Tiện ích chưa được bật quyền chạy ở chế độ ẩn danh” (khi dùng chế độ Quét khung lượt chia sẻ)?</dt>
       <dd>Làm Bước 3 ở trên (vào <strong>Chi tiết</strong> của tiện ích → bật <strong>Cho phép ở chế độ ẩn danh</strong> / <strong>Cho phép trong InPrivate</strong>), sau đó quay lại trang Điểm danh bấm <strong>Check</strong> ngay mà không cần tải lại trang.</dd>
-      <dt>2. Báo lỗi “Phiên ẩn danh đang đăng nhập sẵn Facebook”?</dt>
-      <dd>Trình duyệt dùng chung bộ nhớ tạm cho mọi cửa sổ ẩn danh đang mở cùng lúc. Hãy <strong>đóng hết tất cả cửa sổ ẩn danh / InPrivate đang mở</strong> rồi bấm <strong>Check</strong> lại.</dd>
-      <dt>3. Báo lỗi “Manifest file is missing or unreadable” khi nạp thư mục?</dt>
+      <dt>4. Báo lỗi “Manifest file is missing or unreadable” khi nạp thư mục?</dt>
       <dd>Bạn đang chọn file <code>.zip</code> chưa giải nén hoặc thư mục bao ngoài thêm một tầng. Hãy mở vào đúng thư mục nhìn thấy file <code>manifest.json</code> rồi bấm <strong>Select Folder</strong>.</dd>
     </dl>
   </section>

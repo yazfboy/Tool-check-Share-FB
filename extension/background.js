@@ -100,7 +100,13 @@ function validatePostUrl(rawInput, senderUrl) {
 
   // Cho phép trang Facebook giả lập trên localhost CHỈ khi web điểm danh cũng đang chạy local dev.
   if (isLocalDevSender(senderUrl) && u.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost')) {
-    if (u.pathname === '/test/mock-facebook.html' || u.pathname.indexOf('/shares/') === 0) {
+    if (
+      u.pathname === '/test/mock-facebook.html' ||
+      u.pathname.indexOf('/shares/') === 0 ||
+      u.pathname.indexOf('/mock-post') === 0 ||
+      u.pathname.indexOf('/mock-share') === 0 ||
+      u.pathname.indexOf('/test/mock-') === 0
+    ) {
       return { ok: true, openUrl: u.href, displayUrl: u.href, isMock: true };
     }
     return { ok: false, code: 'INVALID_POST_URL', subreason: 'not-facebook' };
@@ -208,6 +214,7 @@ function classifyRedirectedFacebookUrl(rawUrl, isMock) {
 
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
   var currentJob = null;
+  var verifyJob = null;
   var jobSeq = 0;
 
   function injectBridgeIntoOpenWebTabs() {
@@ -423,7 +430,305 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
     }, 350);
   }
 
+  // ---------- Luồng Phase 4 (cập nhật): Kiểm link share hội viên nộp (tab thường chỉ xem) ----------
+
+  function closeVerifyWindow(job) {
+    if (!job) return Promise.resolve();
+    var winId = job.activeWindowId;
+    var tabId = job.activeTabId;
+    job.activeWindowId = null;
+    job.activeTabId = null;
+    return new Promise(function (resolve) {
+      var removeTab = function () {
+        if (!tabId) { resolve(); return; }
+        try {
+          chrome.tabs.remove(tabId, function () { void chrome.runtime.lastError; resolve(); });
+        } catch (e) { resolve(); }
+      };
+      if (winId && chrome.windows && chrome.windows.remove) {
+        try {
+          chrome.windows.remove(winId, function () {
+            if (chrome.runtime.lastError) { removeTab(); return; }
+            resolve();
+          });
+        } catch (e) { removeTab(); }
+      } else {
+        removeTab();
+      }
+    });
+  }
+
+  function wakeVerifyWaiters(job) {
+    if (!job) return;
+    if (job.wakeSleep) { var fn = job.wakeSleep; job.wakeSleep = null; try { fn(); } catch (e) {} }
+    if (job.wakeStep) { var fn2 = job.wakeStep; job.wakeStep = null; try { fn2(); } catch (e) {} }
+  }
+
+  function cancelVerifyJob(job) {
+    if (!job || job.done) return Promise.resolve();
+    job.cancelled = true;
+    job.done = true;
+    wakeVerifyWaiters(job);
+    if (verifyJob === job) verifyJob = null;
+    return closeVerifyWindow(job);
+  }
+
+  function verifySleep(job, ms) {
+    return new Promise(function (resolve) {
+      if (!job || job.done || job.cancelled || ms <= 0) { resolve(); return; }
+      var done = function () {
+        clearTimeout(t);
+        if (job.wakeSleep === done) job.wakeSleep = null;
+        resolve();
+      };
+      var t = setTimeout(done, ms);
+      job.wakeSleep = done;
+    });
+  }
+
+  function openNormalVerifyWindow(openUrl) {
+    return new Promise(function (resolve) {
+      if (!chrome.windows || !chrome.windows.create) {
+        resolve({ tab: null, windowId: null, err: 'Trình duyệt không hỗ trợ mở cửa sổ kiểm tra.' });
+        return;
+      }
+      chrome.windows.create({
+        url: openUrl,
+        incognito: false,
+        type: 'popup',
+        width: 960,
+        height: 760,
+        focused: false
+      }, function (win) {
+        var lastErr = chrome.runtime.lastError;
+        if (lastErr || !win || !win.tabs || !win.tabs[0]) {
+          resolve({ tab: null, windowId: null, err: (lastErr && lastErr.message) || 'Không mở được cửa sổ kiểm tra.' });
+          return;
+        }
+        resolve({ tab: win.tabs[0], windowId: win.id || null, err: null });
+      });
+    });
+  }
+
+  function inspectSingleUrl(job, openUrl, mode, isMock) {
+    return new Promise(function (resolve) {
+      if (!job || job.done || job.cancelled) {
+        resolve({ ok: false, cancelled: true });
+        return;
+      }
+      var settled = false;
+      var stepTimer = null;
+      var finish = function (result) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(stepTimer);
+        job.wakeStep = null;
+        job.onTabComplete = null;
+        job.onWindowClosed = null;
+        closeVerifyWindow(job).then(function () { resolve(result); });
+      };
+
+      var fast = !!(isMock && job.options && job.options.fastVerify);
+      var perLinkTimeout = typeof (job.options && job.options.perLinkTimeoutMs) === 'number'
+        ? Math.max(2000, Math.min(job.options.perLinkTimeoutMs, 60000))
+        : (fast ? 8000 : 24000);
+
+      job.wakeStep = function () { finish({ ok: false, cancelled: true }); };
+      stepTimer = setTimeout(function () {
+        finish({ ok: true, status: 'unavailable', finalUrl: openUrl, note: 'Quá thời gian tải trang bài viết trên Facebook' });
+      }, perLinkTimeout);
+
+      openNormalVerifyWindow(openUrl).then(function (opened) {
+        if (settled || job.done || job.cancelled) {
+          if (opened.windowId && chrome.windows) {
+            chrome.windows.remove(opened.windowId, function () { void chrome.runtime.lastError; });
+          }
+          finish({ ok: false, cancelled: true });
+          return;
+        }
+        if (!opened.tab || !opened.tab.id) {
+          finish({ ok: true, status: 'unavailable', finalUrl: openUrl, note: opened.err || 'Không mở được cửa sổ kiểm tra' });
+          return;
+        }
+
+        job.activeTabId = opened.tab.id;
+        job.activeWindowId = opened.windowId;
+        var injected = false;
+
+        job.onWindowClosed = function () {
+          finish({ ok: true, status: 'unavailable', finalUrl: openUrl, note: 'Cửa sổ kiểm tra đã bị đóng giữa chừng' });
+        };
+
+        var runInject = function () {
+          if (settled || injected || job.done || job.cancelled || !job.activeTabId) return;
+          injected = true;
+          chrome.tabs.get(job.activeTabId, function (tab) {
+            if (settled || job.done || job.cancelled) return;
+            if (chrome.runtime.lastError || !tab) {
+              finish({ ok: true, status: 'unavailable', finalUrl: openUrl, note: 'Không truy cập được tab bài viết' });
+              return;
+            }
+            var urlNow = tab.url || openUrl;
+            if (!isMock) {
+              var redir = classifyRedirectedFacebookUrl(urlNow, false);
+              if (redir) {
+                if (redir.code === 'INVALID_POST_URL') {
+                  finish({ ok: true, status: 'invalid_link', finalUrl: urlNow, note: 'Link chuyển hướng không phải một bài viết cụ thể' });
+                } else {
+                  finish({ ok: true, status: 'unavailable', finalUrl: urlNow, note: 'Facebook yêu cầu đăng nhập hoặc bài viết không xem được' });
+                }
+                return;
+              }
+            }
+            chrome.scripting.executeScript({
+              target: { tabId: tab.id },
+              files: ['fb-verify.js']
+            }, function () {
+              if (settled || job.done || job.cancelled) return;
+              if (chrome.runtime.lastError) {
+                var em = chrome.runtime.lastError.message || '';
+                finish({
+                  ok: true,
+                  status: /cannot access|permission/i.test(em) ? 'invalid_link' : 'unavailable',
+                  finalUrl: urlNow,
+                  note: /cannot access|permission/i.test(em)
+                    ? 'Link chuyển hướng ra ngoài Facebook'
+                    : ('Không đọc được trang bài viết: ' + em)
+                });
+                return;
+              }
+              chrome.tabs.sendMessage(tab.id, {
+                type: 'RUN_FB_VERIFY',
+                mode: mode,
+                isMock: isMock,
+                fast: fast
+              }, function (res) {
+                if (settled || job.done || job.cancelled) return;
+                if (chrome.runtime.lastError || !res) {
+                  finish({ ok: true, status: 'unavailable', finalUrl: urlNow, note: 'Trang bài viết đóng hoặc chuyển hướng bất ngờ khi đang đọc' });
+                  return;
+                }
+                finish(res);
+              });
+            });
+          });
+        };
+
+        job.onTabComplete = function () {
+          setTimeout(runInject, fast ? 30 : 300);
+        };
+
+        if (opened.tab.status === 'complete') {
+          setTimeout(runInject, fast ? 30 : 300);
+        }
+      });
+    });
+  }
+
+  async function runVerifyBatch(job) {
+    try {
+      sendToWeb(job, {
+        type: 'VERIFY_PROGRESS',
+        stage: 'reading_original',
+        current: 0,
+        total: job.items.length
+      });
+
+      var origRes = await inspectSingleUrl(job, job.origCheck.openUrl, 'original', job.origCheck.isMock);
+      if (job.done || job.cancelled || !origRes || origRes.cancelled) {
+        if (!job.done) {
+          job.done = true;
+          if (verifyJob === job) verifyJob = null;
+          sendToWeb(job, { type: 'VERIFY_DONE', ok: true, cancelled: true });
+        }
+        return;
+      }
+
+      if (origRes.status !== 'ok') {
+        job.done = true;
+        if (verifyJob === job) verifyJob = null;
+        sendToWeb(job, {
+          type: 'VERIFY_DONE',
+          ok: false,
+          code: origRes.status === 'invalid_link' ? 'INVALID_POST_URL' : 'POST_UNAVAILABLE',
+          note: origRes.note || 'Không đọc được bài viết gốc'
+        });
+        return;
+      }
+
+      sendToWeb(job, {
+        type: 'VERIFY_ORIGINAL_INFO',
+        origInfo: {
+          finalUrl: origRes.finalUrl || job.origCheck.openUrl,
+          canonicalUrl: origRes.canonicalUrl || origRes.finalUrl || job.origCheck.openUrl,
+          postIds: origRes.ownPostIds || [],
+          authorKeys: origRes.authorKeys || [],
+          authorName: origRes.authorName || '',
+          authorUrl: origRes.authorUrl || ''
+        }
+      });
+
+      var fast = !!(job.options && job.options.fastVerify);
+      for (var i = 0; i < job.items.length; i++) {
+        if (job.done || job.cancelled) break;
+        var item = job.items[i];
+
+        // Nghỉ ngẫu nhiên giữa các link để tránh quét dồn dập (trừ bước đầu tiên)
+        if (i > 0) {
+          var gapMs = (item.isMock && fast) ? 25 : (1500 + Math.floor(Math.random() * 1700));
+          await verifySleep(job, gapMs);
+          if (job.done || job.cancelled) break;
+        }
+
+        sendToWeb(job, {
+          type: 'VERIFY_PROGRESS',
+          stage: 'verifying',
+          current: i + 1,
+          total: job.items.length,
+          currentId: item.id
+        });
+
+        var res = await inspectSingleUrl(job, item.openUrl, 'share', item.isMock);
+        if (job.done || job.cancelled || !res || res.cancelled) break;
+
+        sendToWeb(job, {
+          type: 'VERIFY_ITEM_RESULT',
+          id: item.id,
+          current: i + 1,
+          total: job.items.length,
+          data: res
+        });
+      }
+
+      if (!job.done) {
+        job.done = true;
+        if (verifyJob === job) verifyJob = null;
+        await closeVerifyWindow(job);
+        sendToWeb(job, { type: 'VERIFY_DONE', ok: true, cancelled: !!job.cancelled });
+      }
+    } catch (err) {
+      if (!job.done) {
+        job.done = true;
+        if (verifyJob === job) verifyJob = null;
+        await closeVerifyWindow(job);
+        sendToWeb(job, {
+          type: 'VERIFY_DONE',
+          ok: false,
+          code: 'VERIFY_ERROR',
+          note: String((err && err.message) || err)
+        });
+      }
+    }
+  }
+
   chrome.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
+    if (verifyJob && !verifyJob.done) {
+      if (tabId === verifyJob.webTabId && changeInfo.status === 'loading') {
+        cancelVerifyJob(verifyJob);
+      } else if (tabId === verifyJob.activeTabId && changeInfo.status === 'complete' && verifyJob.onTabComplete) {
+        verifyJob.onTabComplete();
+      }
+    }
     if (currentJob && !currentJob.done && tabId === currentJob.webTabId && changeInfo.status === 'loading') {
       var orphan = currentJob;
       orphan.done = true;
@@ -445,6 +750,14 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
   });
 
   chrome.tabs.onRemoved.addListener(function (tabId) {
+    if (verifyJob && !verifyJob.done) {
+      if (tabId === verifyJob.webTabId) {
+        cancelVerifyJob(verifyJob);
+      } else if (tabId === verifyJob.activeTabId && verifyJob.onWindowClosed) {
+        verifyJob.activeTabId = null;
+        verifyJob.onWindowClosed();
+      }
+    }
     if (!currentJob || currentJob.done) return;
     if (tabId === currentJob.webTabId) {
       var orphan = currentJob;
@@ -467,6 +780,11 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
 
   if (chrome.windows && chrome.windows.onRemoved) {
     chrome.windows.onRemoved.addListener(function (windowId) {
+      if (verifyJob && !verifyJob.done && windowId === verifyJob.activeWindowId) {
+        verifyJob.activeWindowId = null;
+        verifyJob.activeTabId = null;
+        if (verifyJob.onWindowClosed) verifyJob.onWindowClosed();
+      }
       if (!currentJob || currentJob.done || windowId !== currentJob.fbWindowId) return;
       var job = currentJob;
       job.done = true;
@@ -532,12 +850,76 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
       checkIncognitoAllowed().then(function (allowed) {
         sendResponse({
           ok: true,
-          version: chrome.runtime.getManifest().version || '1.1.0',
+          version: chrome.runtime.getManifest().version || '1.2.0',
           incognitoAllowed: allowed,
-          busy: !!(currentJob && !currentJob.done)
+          busy: !!((currentJob && !currentJob.done) || (verifyJob && !verifyJob.done))
         });
       });
       return true;
+    }
+
+    if (msg.type === 'CANCEL_VERIFY_LINKS') {
+      if (!verifyJob || verifyJob.done) {
+        sendResponse({ ok: true, cancelled: true });
+        return false;
+      }
+      var vj = verifyJob;
+      cancelVerifyJob(vj).then(function () {
+        sendToWeb(vj, { type: 'VERIFY_DONE', ok: true, cancelled: true });
+        sendResponse({ ok: true, cancelled: true });
+      });
+      return true;
+    }
+
+    if (msg.type === 'START_VERIFY_LINKS') {
+      if ((currentJob && !currentJob.done) || (verifyJob && !verifyJob.done && verifyJob.webTabId !== sender.tab.id)) {
+        sendResponse({
+          ok: false,
+          code: 'BUSY',
+          message: 'Tiện ích đang bận kiểm tra ở một tab khác. Hãy chờ xong hoặc bấm Huỷ trước.'
+        });
+        return false;
+      }
+      if (verifyJob && !verifyJob.done) {
+        cancelVerifyJob(verifyJob);
+      }
+
+      var origCheck = validatePostUrl(msg.origUrl, sender.url);
+      if (!origCheck.ok) {
+        sendResponse({ ok: false, code: origCheck.code, subreason: origCheck.subreason || '' });
+        return false;
+      }
+
+      var rawItems = Array.isArray(msg.items) ? msg.items : [];
+      var validItems = [];
+      for (var vi = 0; vi < rawItems.length; vi++) {
+        var ri = rawItems[vi];
+        if (!ri || !ri.id || !ri.url) continue;
+        var itemCheck = validatePostUrl(ri.url, sender.url);
+        if (itemCheck.ok) {
+          validItems.push({ id: String(ri.id), openUrl: itemCheck.openUrl, isMock: !!itemCheck.isMock });
+        }
+      }
+
+      var vJob = {
+        jobId: 'verify-' + (++jobSeq) + '-' + Date.now(),
+        webTabId: sender.tab.id,
+        origCheck: origCheck,
+        items: validItems,
+        options: msg.options && typeof msg.options === 'object' ? msg.options : {},
+        activeTabId: null,
+        activeWindowId: null,
+        wakeSleep: null,
+        wakeStep: null,
+        onTabComplete: null,
+        onWindowClosed: null,
+        cancelled: false,
+        done: false
+      };
+      verifyJob = vJob;
+      sendResponse({ ok: true, jobId: vJob.jobId, total: validItems.length });
+      runVerifyBatch(vJob);
+      return false;
     }
 
     if (msg.type === 'CANCEL_SCAN') {

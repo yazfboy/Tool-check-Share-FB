@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "Điểm danh share bài Facebook",
   "short_name": "Điểm danh share",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "incognito": "spanning",
-  "description": "Mở bài viết Facebook trong cửa sổ ẩn danh (không đăng nhập), cuộn khung lượt chia sẻ công khai và trả danh sách về trang Điểm danh share.",
+  "description": "Kiểm tra link share bài Facebook hội viên nộp (tab thường chỉ xem) và hỗ trợ quét khung lượt chia sẻ công khai cho trang Điểm danh share.",
   "permissions": [
     "scripting"
   ],

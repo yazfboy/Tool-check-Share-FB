@@ -15,12 +15,23 @@
 <header class="masthead">
   <div class="wrap">
     <h1>Điểm danh share</h1>
-    <p class="lede">Dán danh sách hội viên và link bài viết Facebook rồi bấm <strong>Check</strong>. Tiện ích tự mở cửa sổ ẩn danh (không cần tài khoản), cuộn khung lượt chia sẻ công khai và đối chiếu ngay.</p>
-    <p class="privacy">Mọi thứ chạy trên máy này, không dùng nick Facebook của bạn. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
+    <p class="lede">Dán danh sách hội viên, link bài gốc và danh sách link share hội viên nộp (từ Google Sheet) rồi bấm <strong>Check</strong>. Tiện ích tự mở từng link để kiểm đúng bài gốc, đúng hội viên đăng và tổng hợp ngay X/Y.</p>
+    <p class="privacy">Mọi thứ chạy trên máy này, chỉ đọc trang để kiểm tra và không thực hiện thao tác ghi nào trên Facebook. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
   </div>
 </header>
 
 <main class="wrap">
+  <div class="mode-bar" id="mode-bar" role="group" aria-label="Chọn chế độ điểm danh">
+    <button type="button" class="mode-btn" id="btn-mode-submit" data-mode="submit" aria-pressed="true">
+      <span class="mode-title">Kiểm link share hội viên nộp</span>
+      <span class="mode-sub">Cách chính · dán từ Google Sheet</span>
+    </button>
+    <button type="button" class="mode-btn" id="btn-mode-scan" data-mode="scan" aria-pressed="false">
+      <span class="mode-title">Quét khung lượt chia sẻ / Dán tay</span>
+      <span class="mode-sub">Chế độ cũ (Phase 1 &amp; 3)</span>
+    </button>
+  </div>
+
   <section class="inputs" aria-label="Dữ liệu đối chiếu">
     <div class="field">
       <div class="field-head">
@@ -38,74 +49,166 @@
 
     <div class="field">
       <div class="field-head">
-        <label for="post-url"><span class="step" aria-hidden="true">2</span>Bài viết &amp; người đã share</label>
+        <label id="step2-label" for="orig-post-url"><span class="step" aria-hidden="true">2</span>Bài gốc &amp; link share hội viên nộp</label>
         <span class="ext-pill" id="ext-pill" data-state="checking">Đang kiểm tra tiện ích…</span>
       </div>
-      <p class="hint" id="post-hint">Dán link bài viết công khai trên Facebook rồi bấm <strong>Check</strong>. Tiện ích quét trong cửa sổ ẩn danh riêng nên không đụng tới phiên Facebook bạn đang đăng nhập.</p>
 
-      <div class="check-box">
-        <div class="check-row">
-          <input type="url" id="post-url" spellcheck="false" autocomplete="off" aria-describedby="post-hint"
-            placeholder="https://www.facebook.com/.../posts/... hoặc https://www.facebook.com/share/p/...">
-          <button type="button" class="btn btn-primary btn-check" id="btn-check">Check</button>
+      <!-- Khung hướng dẫn cài / cập nhật tiện ích dùng chung cho cả 2 chế độ -->
+      <div class="ext-guide" id="ext-guide" hidden>
+        <div class="ext-guide-head">
+          <strong id="ext-guide-title">Máy này chưa cài tiện ích Điểm danh share</strong>
+          <button type="button" class="btn-text" id="btn-hide-guide">Thu gọn</button>
         </div>
-
-        <div class="check-progress" id="check-progress" hidden>
-          <div class="progress-main">
-            <span class="pulse" aria-hidden="true"></span>
-            <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
-          </div>
-          <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
-        </div>
-
-        <p class="check-note" id="check-note" role="status" aria-live="polite" hidden></p>
-
-        <div class="check-error" id="check-error" role="alert" hidden>
-          <p class="check-error-title" id="check-error-title"></p>
-          <p class="check-error-body" id="check-error-body"></p>
-        </div>
-
-        <div class="ext-guide" id="ext-guide" hidden>
-          <div class="ext-guide-head">
-            <strong id="ext-guide-title">Máy này chưa cài tiện ích Quét share</strong>
-            <button type="button" class="btn-text" id="btn-hide-guide">Thu gọn</button>
-          </div>
-          <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc (và bật cho phép chạy ẩn danh) để nút <strong>Check</strong> tự lấy danh sách người share:</p>
-          <ol class="ext-steps" id="ext-steps-install">
-            <li>Bấm <a href="extension/quet-share-extension.zip" download="quet-share-extension.zip"><strong>Tải gói tiện ích (.zip)</strong></a> về máy rồi <strong>Giải nén (Extract All)</strong> ra một thư mục.</li>
-            <li>Mở trang quản lý tiện ích: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
-            <li>Bật <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
-            <li>Bấm nút <strong>Chi tiết</strong> (<em>Details</em>) trên thẻ tiện ích vừa cài → bật <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>; trên Edge là <strong>Cho phép trong InPrivate</strong>).</li>
-            <li>Quay lại trang này bấm <strong>Check</strong>.</li>
-          </ol>
-          <ol class="ext-steps" id="ext-steps-incognito" hidden>
-            <li><strong>Trên Chrome / Cốc Cốc:</strong> mở tab <code>chrome://extensions</code> (hoặc <code>coccoc://extensions</code>) → bấm nút <strong>Chi tiết</strong> (<em>Details</em>) ở thẻ <em>Điểm danh share bài Facebook</em> → kéo xuống bật công tắc <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>).</li>
-            <li><strong>Trên Microsoft Edge:</strong> mở tab <code>edge://extensions</code> → bấm <strong>Chi tiết</strong> (<em>Details</em>) ở tiện ích <em>Điểm danh share bài Facebook</em> → tích chọn ô <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>).</li>
-            <li>Bật xong, quay lại ngay trang này bấm <strong>Check</strong> (không cần tải lại trang).</li>
-          </ol>
-          <div class="ext-guide-actions">
-            <a class="btn btn-primary btn-sm" id="btn-download-zip" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
-            <a class="btn btn-sm" id="link-full-guide" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
-            <button type="button" class="btn-text" id="btn-recheck-ext">Đã bật xong — kiểm tra lại</button>
-          </div>
+        <p class="ext-guide-lead" id="ext-guide-lead">Cài một lần duy nhất trên Chrome, Edge hoặc Cốc Cốc để nút <strong>Check</strong> tự mở và kiểm tra bài viết Facebook:</p>
+        <ol class="ext-steps" id="ext-steps-install">
+          <li>Bấm <a href="extension/quet-share-extension.zip" download="quet-share-extension.zip"><strong>Tải gói tiện ích (.zip)</strong></a> về máy rồi <strong>Giải nén (Extract All)</strong> ra một thư mục.</li>
+          <li>Mở trang quản lý tiện ích: gõ <code>chrome://extensions</code> (hoặc <code>edge://extensions</code> / <code>coccoc://extensions</code>) lên thanh địa chỉ rồi nhấn Enter.</li>
+          <li>Bật <strong>Chế độ dành cho nhà phát triển</strong> (<em>Developer mode</em>), bấm <strong>Tải tiện ích đã giải nén</strong> (<em>Load unpacked</em>) và chọn thư mục vừa giải nén.</li>
+          <li>Quay lại trang này bấm <strong>Check</strong> (chế độ Kiểm link nộp dùng ngay phiên Facebook đang đăng nhập, không cần bật ẩn danh).</li>
+        </ol>
+        <ol class="ext-steps" id="ext-steps-incognito" hidden>
+          <li><strong>Trên Chrome / Cốc Cốc:</strong> mở tab <code>chrome://extensions</code> (hoặc <code>coccoc://extensions</code>) → bấm nút <strong>Chi tiết</strong> (<em>Details</em>) ở thẻ <em>Điểm danh share bài Facebook</em> → kéo xuống bật công tắc <strong>Cho phép ở chế độ ẩn danh</strong> (<em>Allow in incognito</em>).</li>
+          <li><strong>Trên Microsoft Edge:</strong> mở tab <code>edge://extensions</code> → bấm <strong>Chi tiết</strong> (<em>Details</em>) ở tiện ích <em>Điểm danh share bài Facebook</em> → tích chọn ô <strong>Cho phép trong InPrivate</strong> (<em>Allow in InPrivate</em>).</li>
+          <li>Bật xong, quay lại ngay trang này bấm <strong>Check</strong> (không cần tải lại trang).</li>
+        </ol>
+        <div class="ext-guide-actions">
+          <a class="btn btn-primary btn-sm" id="btn-download-zip" href="extension/quet-share-extension.zip" download="quet-share-extension.zip">Tải tiện ích (.zip)</a>
+          <a class="btn btn-sm" id="link-full-guide" href="huong-dan-cai-dat.html" target="_blank" rel="noopener">Xem hướng dẫn có hình (Chrome / Edge / Cốc Cốc)</a>
+          <button type="button" class="btn-text" id="btn-recheck-ext">Đã cài xong — kiểm tra lại</button>
         </div>
       </div>
 
-      <div class="manual-head">
-        <label for="shares" class="sub-label">Danh sách người đã share</label>
-        <button type="button" class="btn-text" id="btn-show-guide" hidden>Cách cài tiện ích</button>
+      <!-- CHẾ ĐỘ CHÍNH: Kiểm link share hội viên nộp -->
+      <div id="mode-submit-panel">
+        <p class="hint" id="orig-post-hint">Dán link bài gốc (nhận mọi dạng <code>/share/…</code>, <code>posts/pfbid…</code>, <code>permalink.php</code>, <code>story.php</code>, link ảnh), dán bảng link nộp từ Google Sheet bên dưới rồi bấm <strong>Check</strong>.</p>
+
+        <div class="check-box">
+          <div class="check-row">
+            <input type="url" id="orig-post-url" spellcheck="false" autocomplete="off" aria-describedby="orig-post-hint"
+              placeholder="Link bài viết gốc: https://www.facebook.com/share/p/... hoặc .../posts/...">
+            <button type="button" class="btn btn-primary btn-check" id="btn-verify">Check</button>
+          </div>
+
+          <div class="check-progress" id="verify-progress" hidden>
+            <div class="progress-main">
+              <span class="pulse" aria-hidden="true"></span>
+              <p class="progress-text" id="verify-stage" role="status" aria-live="polite">Đang đọc bài viết gốc…</p>
+            </div>
+            <button type="button" class="btn btn-cancel" id="btn-verify-cancel">Huỷ</button>
+          </div>
+
+          <p class="check-note" id="verify-note" role="status" aria-live="polite" hidden></p>
+
+          <div class="check-error" id="verify-error" role="alert" hidden>
+            <p class="check-error-title" id="verify-error-title"></p>
+            <p class="check-error-body" id="verify-error-body"></p>
+          </div>
+        </div>
+
+        <div class="manual-head">
+          <label for="submissions" class="sub-label">Danh sách link hội viên nộp (từ Google Sheet)</label>
+          <button type="button" class="btn-text" id="btn-show-guide-sub" hidden>Hướng dẫn tiện ích</button>
+        </div>
+        <p class="hint" id="submissions-hint">Mỗi dòng gồm link trang cá nhân hội viên và link bài share (có thể kèm cột Thời gian, Họ tên từ Google Form). Tiện ích mở lần lượt bằng tab thường chỉ để xem, có nghỉ ngẫu nhiên giữa các link.</p>
+        <textarea id="submissions" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="submissions-hint submissions-status"
+          placeholder="Thời gian&#9;Họ và tên&#9;Link Facebook&#9;Link bài share&#10;01/12/2026 19:00&#9;Nguyễn Văn An&#9;https://www.facebook.com/an.nguyen&#9;https://www.facebook.com/share/p/..."></textarea>
+        <div class="field-foot">
+          <p class="status" id="submissions-status" aria-live="polite"></p>
+          <button type="button" class="btn-text danger" id="btn-clear-submissions">Xoá</button>
+        </div>
       </div>
-      <p class="hint" id="shares-hint">Tự điền sau khi bấm Check, hoặc dán tay Tên và Link để dự phòng khi tiện ích hỏng.</p>
-      <textarea id="shares" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="shares-hint shares-status"
-        placeholder="Nguyễn Văn An&#9;https://www.facebook.com/...&#10;Trần Thị Bình&#9;https://www.facebook.com/profile.php?id=..."></textarea>
-      <div class="field-foot">
-        <p class="status" id="shares-status" aria-live="polite"></p>
-        <button type="button" class="btn-text danger" id="btn-clear-shares">Xoá</button>
+
+      <!-- CHẾ ĐỘ CŨ (GIỮ NGUYÊN PHASE 1 & 3): Quét khung lượt chia sẻ / Dán tay -->
+      <div id="mode-scan-panel" hidden>
+        <p class="hint" id="post-hint">Dán link bài viết công khai trên Facebook rồi bấm <strong>Check</strong> (chế độ quét khung lượt chia sẻ cũ), hoặc dán tay danh sách người share vào ô bên dưới.</p>
+
+        <div class="check-box">
+          <div class="check-row">
+            <input type="url" id="post-url" spellcheck="false" autocomplete="off" aria-describedby="post-hint"
+              placeholder="https://www.facebook.com/.../posts/... hoặc https://www.facebook.com/share/p/...">
+            <button type="button" class="btn btn-primary btn-check" id="btn-check">Check</button>
+          </div>
+
+          <div class="check-progress" id="check-progress" hidden>
+            <div class="progress-main">
+              <span class="pulse" aria-hidden="true"></span>
+              <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
+            </div>
+            <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
+          </div>
+
+          <p class="check-note" id="check-note" role="status" aria-live="polite" hidden></p>
+
+          <div class="check-error" id="check-error" role="alert" hidden>
+            <p class="check-error-title" id="check-error-title"></p>
+            <p class="check-error-body" id="check-error-body"></p>
+          </div>
+        </div>
+
+        <div class="manual-head">
+          <label for="shares" class="sub-label">Danh sách người đã share</label>
+          <button type="button" class="btn-text" id="btn-show-guide" hidden>Cách cài tiện ích</button>
+        </div>
+        <p class="hint" id="shares-hint">Tự điền sau khi bấm Check, hoặc dán tay Tên và Link để dự phòng.</p>
+        <textarea id="shares" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="shares-hint shares-status"
+          placeholder="Nguyễn Văn An&#9;https://www.facebook.com/...&#10;Trần Thị Bình&#9;https://www.facebook.com/profile.php?id=..."></textarea>
+        <div class="field-foot">
+          <p class="status" id="shares-status" aria-live="polite"></p>
+          <button type="button" class="btn-text danger" id="btn-clear-shares">Xoá</button>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="result" aria-labelledby="result-title">
+  <!-- KẾT QUẢ CHẾ ĐỘ CHÍNH: Kiểm link share hội viên nộp -->
+  <section class="result" id="submit-result" aria-labelledby="submit-result-title">
+    <h2 id="submit-result-title" class="visually-hidden">Kết quả kiểm link share hội viên nộp</h2>
+
+    <div class="empty" id="submit-empty">
+      <p>Chưa có danh sách hội viên hoặc link nộp. Dán danh sách hội viên vào ô 1, dán link bài gốc và danh sách link nộp từ Google Sheet vào ô 2 rồi bấm <strong>Check</strong>.</p>
+    </div>
+
+    <div class="summary" id="submit-summary" hidden>
+      <p class="tally" aria-live="polite">
+        <span class="tally-x" id="sub-tally-x">0</span><span class="tally-y">/<span id="sub-tally-y">0</span></span>
+        <span class="tally-label">hội viên đã share hợp lệ</span>
+      </p>
+      <div class="bar" id="sub-bar" aria-hidden="true">
+        <span class="seg seg-shared"></span><span class="seg seg-name"></span><span class="seg seg-not"></span>
+      </div>
+      <p class="caveat">X là số hội viên trong danh sách có ít nhất 1 link nộp <strong>Hợp lệ</strong> (nộp nhiều link chỉ tính 1 lần). Y là số hội viên có link hợp lệ trong ô 1. Hội viên không nộp link ghi là “Chưa nộp link”.</p>
+
+      <div class="scan" id="sub-meta" hidden></div>
+      <ul class="warnings" id="sub-warnings"></ul>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-sub-copy-all">Copy toàn bộ kết quả</button>
+        <button type="button" class="btn" id="btn-sub-copy-not">Copy danh sách chưa nộp link</button>
+        <p class="copy-msg" id="sub-copy-msg" role="status"></p>
+      </div>
+    </div>
+
+    <div class="groups" id="submit-groups" hidden>
+      <div class="tabs" aria-label="Nhóm kết quả kiểm link nộp">
+        <button type="button" class="tab sub-tab" id="sub-tab-allLinks" data-sub-group="allLinks" aria-pressed="true"><span class="n">0</span><span class="t">Tất cả link nộp</span></button>
+        <button type="button" class="tab sub-tab" id="sub-tab-validMembers" data-sub-group="validMembers" aria-pressed="false"><span class="n">0</span><span class="t">Đã share hợp lệ</span></button>
+        <button type="button" class="tab sub-tab" id="sub-tab-notSubmitted" data-sub-group="notSubmitted" aria-pressed="false"><span class="n">0</span><span class="t">Chưa nộp link</span></button>
+        <button type="button" class="tab sub-tab" id="sub-tab-failedMembers" data-sub-group="failedMembers" aria-pressed="false"><span class="n">0</span><span class="t">Đã nộp chưa hợp lệ</span></button>
+        <button type="button" class="tab sub-tab" id="sub-tab-outsiders" data-sub-group="outsiders" aria-pressed="false"><span class="n">0</span><span class="t">Ngoài danh sách hội viên</span></button>
+        <button type="button" class="tab sub-tab" id="sub-tab-invalidMembers" data-sub-group="invalidMembers" aria-pressed="false"><span class="n">0</span><span class="t">Link hội viên lỗi</span></button>
+      </div>
+      <div class="panel" id="sub-panel" tabindex="0">
+        <p class="group-desc" id="sub-group-desc"></p>
+        <div class="table-wrap" id="sub-table-wrap">
+          <table id="sub-table"><thead></thead><tbody></tbody></table>
+        </div>
+        <p class="group-empty" id="sub-group-empty" hidden>Không có dòng nào trong nhóm này.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- KẾT QUẢ CHẾ ĐỘ CŨ (GIỮ NGUYÊN PHASE 1 & 3): Quét khung lượt chia sẻ / Dán tay -->
+  <section class="result" id="scan-result" aria-labelledby="result-title" hidden>
     <h2 id="result-title" class="visually-hidden">Kết quả đối chiếu</h2>
 
     <div class="empty" id="empty">
@@ -153,10 +256,11 @@
 </main>
 
 <footer class="wrap foot">
-  <p>Danh sách hội viên chỉ lưu trong trình duyệt trên máy này. Bấm “Xoá danh sách” để xoá. Danh sách người share không được lưu.</p>
+  <p>Danh sách hội viên chỉ lưu trong trình duyệt trên máy này. Bấm “Xoá danh sách” để xoá. Danh sách link nộp và danh sách người share không được lưu.</p>
 </footer>
 
 <script src="js/core.js"></script>
+<script src="js/submit-core.js"></script>
 <script src="js/sample-data.js"></script>
 <script src="js/app.js"></script>
 </body>

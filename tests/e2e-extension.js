@@ -1,10 +1,9 @@
-// Kiểm thử đầu-cuối Phase 4 trên trình duyệt thật (Chrome, Edge, Cốc Cốc nếu có):
-// - AC3: Chưa bật chế độ ẩn danh cho extension -> bấm Check báo rõ và hướng dẫn bật; bật xong bấm Check lại chạy ngay (không cần F5).
-// - Mục 2: Nếu phiên ẩn danh đang đăng nhập sẵn Facebook -> báo đóng hết cửa sổ ẩn danh rồi thử lại, không quét bằng nick.
-// - AC1 & AC2: Mở cửa sổ ẩn danh thật (browserContextId riêng), tự đóng hộp thoại khách đòi đăng nhập, mở khung share,
-//              bỏ qua bình luận ?comment_id= không aria-label, khớp 100%, tự đóng cửa sổ ẩn danh.
-// - AC4: Dù quét xong, bấm Huỷ hay lỗi giữa chừng đều không để lại cửa sổ ẩn danh nào; cookie/localStorage cửa sổ thường giữ nguyên.
-// - AC-Reg: Tải gói .zip, hướng dẫn có hình Chrome/Edge/Cốc Cốc, dán tay dự phòng, chặn trang lạ gửi lệnh.
+// Kiểm thử đầu-cuối Phase 4 (cập nhật) trên trình duyệt thật (Chrome, Edge, Cốc Cốc nếu có):
+// - Chế độ chính "Kiểm link share hội viên nộp" (KHÔNG cần bật ẩn danh):
+//   * AC1 & AC2: 10 dòng nộp đủ mọi ca (Hợp lệ, link rút gọn redirect, Không phải share bài này, Không phải của hội viên này, Không mở được, Link lỗi).
+//   * AC3: Nộp nhiều link (sai + đúng) chỉ tính 1 lần trong X; hội viên không nộp -> Chưa nộp link; người ngoài DS -> hiện riêng.
+//   * AC4: Chạy 30 link liên tục không treo; Huỷ giữa chừng đóng ngay cửa sổ đang mở và giữ nguyên kết quả đã kiểm; không để lại tab/cửa sổ nào.
+// - AC-Reg: Chế độ cũ "Quét khung lượt chia sẻ" (ẩn danh) và dán tay danh sách người share vẫn hoạt động đầy đủ; chặn trang lạ; hướng dẫn cài + .zip.
 //
 // Chạy: node tests/e2e-extension.js
 'use strict';
@@ -170,6 +169,33 @@ function buildCaseScript(caseName) {
   })();`;
 }
 
+function escapeAttr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function buildMockPostHtml(u) {
+  const status = u.searchParams.get('status') || 'ok';
+  const postId = u.searchParams.get('postId') || '1001';
+  const authorName = u.searchParams.get('authorName') || 'Nguyễn An';
+  const authorKeys = (u.searchParams.get('authorKeys') || 'u:an.nguyen').split(',').filter(Boolean);
+  let authorUrl = u.searchParams.get('authorUrl') || '';
+  let authorId = '';
+  for (const k of authorKeys) {
+    if (k.startsWith('id:')) authorId = k.slice(3);
+    else if (k.startsWith('u:') && !authorUrl) authorUrl = 'https://www.facebook.com/' + k.slice(2);
+  }
+  if (!authorUrl && authorId) authorUrl = 'https://www.facebook.com/profile.php?id=' + authorId;
+  const sharedIds = u.searchParams.get('sharedIds') || '';
+  const ownIds = u.searchParams.get('ownIds') || ('mock:' + postId);
+  const embedded = (u.searchParams.get('embedded') === '1' || !!sharedIds) ? '1' : '0';
+  const note = u.searchParams.get('note') || '';
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Mock Post ${escapeAttr(postId)}</title></head>` +
+    `<body><div data-mock-post="1" data-mock-status="${escapeAttr(status)}" data-mock-note="${escapeAttr(note)}" ` +
+    `data-author-name="${escapeAttr(authorName)}" data-author-url="${escapeAttr(authorUrl)}" data-author-id="${escapeAttr(authorId)}" ` +
+    `data-own-post-ids="${escapeAttr(ownIds)}" data-shared-post-ids="${escapeAttr(sharedIds)}" data-has-share="${embedded}">` +
+    `Mock Post ${escapeAttr(postId)}</div></body></html>`;
+}
+
 function startLocalServer() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -186,6 +212,21 @@ function startLocalServer() {
           'Set-Cookie': 'normal_fb_mock_session=keep_alive_123; Path=/; SameSite=Lax'
         });
         return res.end('<!doctype html><html><body><p>Normal session marker</p></body></html>');
+      }
+      if (p === '/mock-share/redirect') {
+        const target = u.searchParams.get('to') || '/mock-post?postId=redir';
+        res.writeHead(302, { Location: target, 'Cache-Control': 'no-store' });
+        return res.end();
+      }
+      if (p === '/mock-post' || p.startsWith('/mock-share/')) {
+        const delayMs = Math.min(3000, Math.max(0, parseInt(u.searchParams.get('delay') || '0', 10) || 0));
+        const send = () => {
+          res.writeHead(200, { 'Content-Type': MIME['.html'], 'Content-Security-Policy': STRICT_FB_CSP, 'Cache-Control': 'no-store' });
+          res.end(buildMockPostHtml(u));
+        };
+        if (delayMs > 0) setTimeout(send, delayMs);
+        else send();
+        return;
       }
       if (p === '/test/case-script.js') {
         res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-store' });
@@ -348,7 +389,12 @@ async function waitCond(fn, ms) {
 const READ_STATE = `(() => {
   const txt = (id) => { const n = document.getElementById(id); return n ? n.textContent.replace(/\\s+/g, ' ').trim() : ''; };
   const vis = (id) => { const n = document.getElementById(id); return !!(n && !n.hidden); };
+  const subTabs = {};
+  document.querySelectorAll('#submit-groups .sub-tab').forEach((b) => {
+    subTabs[b.dataset.subGroup] = b.querySelector('.n') ? b.querySelector('.n').textContent.trim() : '';
+  });
   return {
+    mode: document.getElementById('btn-mode-submit').getAttribute('aria-pressed') === 'true' ? 'submit' : 'scan',
     extState: document.getElementById('ext-pill').getAttribute('data-state'),
     extPill: txt('ext-pill'),
     guideOpen: vis('ext-guide'),
@@ -366,7 +412,19 @@ const READ_STATE = `(() => {
     y: txt('tally-y'),
     k: txt('tally-k'),
     scan: txt('scan'),
-    sharesVal: document.getElementById('shares').value
+    sharesVal: document.getElementById('shares').value,
+    // Trạng thái chế độ kiểm link nộp (submit)
+    verifyProgressOpen: vis('verify-progress'),
+    verifyStage: txt('verify-stage'),
+    verifyNoteOpen: vis('verify-note'),
+    verifyNoteText: txt('verify-note'),
+    verifyErrOpen: vis('verify-error'),
+    verifyErrTitle: txt('verify-error-title'),
+    verifyErrBody: txt('verify-error-body'),
+    verifyDisabled: document.getElementById('btn-verify').disabled,
+    subX: txt('sub-tally-x'),
+    subY: txt('sub-tally-y'),
+    subTabs,
   };
 })()`;
 
@@ -374,8 +432,8 @@ async function inspectIncognitoTargets(cdp, defaultContextId) {
   const { targetInfos } = await cdp.send('Target.getTargets');
   const pages = (targetInfos || []).filter((t) => t.type === 'page');
   const incogPages = pages.filter((t) => t.browserContextId && t.browserContextId !== defaultContextId);
-  const mockPages = pages.filter((t) => /\/test\/mock-facebook\.html|\/shares\//.test(t.url));
-  return { incogCount: incogPages.length, mockCount: mockPages.length, incogPages };
+  const mockPages = pages.filter((t) => /\/test\/mock-facebook\.html|\/shares\/|\/mock-post|\/mock-share/.test(t.url));
+  return { incogCount: incogPages.length, mockCount: mockPages.length, incogPages, mockPages };
 }
 
 function makeOutdatedExtDir() {
@@ -383,7 +441,7 @@ function makeOutdatedExtDir() {
   fs.cpSync(EXT_DIR, dir, { recursive: true });
   const mfPath = path.join(dir, 'manifest.json');
   const mf = JSON.parse(fs.readFileSync(mfPath, 'utf8'));
-  mf.version = '1.0.0';
+  mf.version = '1.1.0';
   fs.writeFileSync(mfPath, JSON.stringify(mf, null, 2));
   return dir;
 }
@@ -428,7 +486,7 @@ async function runForBrowser(label, exe, baseUrl) {
     try { fs.rmSync(profNoExt, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
   }
 
-  // --- 2. Máy cài extension bản cũ v1.0.0 ---
+  // --- 2. Máy cài extension bản cũ v1.1.0 ---
   const oldDir = makeOutdatedExtDir();
   const profOld = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-old-'));
   let b2 = null;
@@ -439,37 +497,193 @@ async function runForBrowser(label, exe, baseUrl) {
       const u = await web.ev(READ_STATE);
       return u.extState === 'outdated' ? u : null;
     }, 4000);
-    check('Phát hiện extension bản cũ (v1.0.0) và nhắc cập nhật lên bản quét ẩn danh v1.1.0+',
-      st && st.guideOpen && /1\.0\.0/.test(st.extPill));
+    check('Phát hiện extension bản cũ (v1.1.0) và nhắc cập nhật lên v1.2.0+',
+      st && st.guideOpen && /1\.1\.0/.test(st.extPill));
   } finally {
     await quitBrowser(b2);
     try { fs.rmSync(profOld, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
     try { fs.rmSync(oldDir, { recursive: true, force: true, maxRetries: 3 }); } catch (e) {}
   }
 
-  // --- 3. AC3 + AC1 + AC2 + AC4 + Mục 2 trên extension v1.1.0 ---
-  const profExt = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-v110-'));
+  // --- 3. Phase 4 (cập nhật) Kiểm link nộp + AC-Reg chế độ quét khung lượt chia sẻ trên v1.2.0 ---
+  const profExt = fs.mkdtempSync(path.join(os.tmpdir(), 'dd-v120-'));
   let b3 = null;
   try {
-    // Khởi chạy ban đầu với enableInIncognito = FALSE để kiểm AC3!
+    // Khởi chạy với enableInIncognito = FALSE: chế độ chính "Kiểm link nộp" KHÔNG cần ẩn danh!
     b3 = await launchBrowser(exe, profExt, { path: EXT_DIR, enableInIncognito: false });
 
-    // Đánh dấu cookie & localStorage trên cửa sổ thường để kiểm chứng AC4 (không ảnh hưởng phiên cửa sổ thường)
+    // Đánh dấu cookie & localStorage trên cửa sổ thường
     const normalSessionTab = await openTab(b3.cdp, baseUrl + '/normal-session.html', null);
     await normalSessionTab.ev(`localStorage.setItem('normal_window_marker', 'still_logged_in')`);
     const defaultCtxRes = await b3.cdp.send('Target.getTargets');
     const defaultCtxId = (defaultCtxRes.targetInfos.find((t) => t.targetId === normalSessionTab.targetId) || {}).browserContextId;
 
+    const web = await openTab(b3.cdp, baseUrl + '/index.html', netLog);
+
+    // Chế độ mặc định trên http/https là 'submit' và sẵn sàng ngay dù chưa bật ẩn danh
+    const readySubmit = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return u.mode === 'submit' && u.extState === 'ready' ? u : null;
+    }, 4000);
+    check('Chế độ Kiểm link share hội viên nộp sẵn sàng ngay (không cần bật ẩn danh)',
+      readySubmit && !readySubmit.guideOpen && /1\.2\.0/.test(readySubmit.extPill),
+      readySubmit ? readySubmit.extPill : 'timeout');
+
+    // --- 3A. AC1 + AC2 + AC3: 10 dòng link nộp đủ tất cả trường hợp ---
+    const origUrl = baseUrl + '/mock-post?postId=ORIG_2026&ownIds=num:1744562633692789,pfbid:pfbid02OrigPost2026&authorName=M-TP&authorUrl=https://www.facebook.com/MTP.Fan&authorKeys=u:mtp.fan,id:100044172082436';
+    const mkShare = (params) => baseUrl + '/mock-post?' + new URLSearchParams(params).toString();
+    const mkRedir = (params) => baseUrl + '/mock-share/redirect?to=' + encodeURIComponent('/mock-post?' + new URLSearchParams(params).toString());
+
+    const membersText = [
+      'STT\tHọ tên\tLink Facebook',
+      '1\tNguyễn An\thttps://www.facebook.com/an.nguyen',
+      '2\tTrần Bình\thttps://www.facebook.com/profile.php?id=100050402503596',
+      '3\tLê Chi\thttps://www.facebook.com/le.chi',
+      '4\tPhạm Dũng\thttps://www.facebook.com/pham.dung',
+      '5\tHoàng Em\thttps://www.facebook.com/hoang.em',
+      '6\tĐỗ Giang\thttps://www.facebook.com/do.giang',
+      '7\tVũ Phong\thttps://www.facebook.com/vu.phong',
+    ].join('\n');
+
+    const submissions10 = [
+      'Dấu thời gian\tHọ tên\tLink trang cá nhân\tLink bài share',
+      // 1. An: nộp link share bài khác (wrong_post)
+      '01/12/2026 08:01\tNguyễn An\thttps://www.facebook.com/an.nguyen\t' + mkShare({ postId: 's1', authorName: 'Nguyễn An', authorKeys: 'u:an.nguyen', sharedIds: 'num:999888777666', embedded: '1' }),
+      // 2. An: nộp link share hợp lệ (valid)
+      '01/12/2026 08:02\tNguyễn An\thttps://www.facebook.com/an.nguyen\t' + mkShare({ postId: 's2', authorName: 'Nguyễn An', authorKeys: 'u:an.nguyen', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      // 3. An: nộp thêm link rút gọn chuyển hướng hợp lệ (valid — An nộp 3 link nhưng chỉ tính 1 lần trong X!)
+      '01/12/2026 08:03\tNguyễn An\thttps://www.facebook.com/an.nguyen\t' + mkRedir({ postId: 's3', authorName: 'Nguyễn An', authorKeys: 'u:an.nguyen', sharedIds: 'pfbid:pfbid02OrigPost2026', embedded: '1' }),
+      // 4. Bình (lưu bằng id số): nộp link share hợp lệ khớp qua id số (valid)
+      '01/12/2026 08:04\tTrần Bình\thttps://www.facebook.com/profile.php?id=100050402503596\t' + mkShare({ postId: 's4', authorName: 'Trần Bình', authorUrl: 'https://www.facebook.com/tran.binh', authorKeys: 'u:tran.binh,id:100050402503596', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      // 5. Chi: nộp bài share một bài khác (wrong_post)
+      '01/12/2026 08:05\tLê Chi\thttps://www.facebook.com/le.chi\t' + mkShare({ postId: 's5', authorName: 'Lê Chi', authorKeys: 'u:le.chi', sharedIds: 'num:555444333222', embedded: '1' }),
+      // 6. Chi: nộp thẳng link bài gốc thay vì bài share của mình (wrong_author)
+      '01/12/2026 08:06\tLê Chi\thttps://www.facebook.com/le.chi\t' + origUrl,
+      // 7. Dũng: nộp bài do người khác đăng (wrong_author)
+      '01/12/2026 08:07\tPhạm Dũng\thttps://www.facebook.com/pham.dung\t' + mkShare({ postId: 's7', authorName: 'Người Khác', authorUrl: 'https://www.facebook.com/nguoi.khac', authorKeys: 'u:nguoi.khac', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      // 8. Em: bài đã xoá / để riêng tư (unavailable)
+      '01/12/2026 08:08\tHoàng Em\thttps://www.facebook.com/hoang.em\t' + mkShare({ postId: 's8', status: 'unavailable', note: 'Bài viết đã xoá hoặc để riêng tư' }),
+      // 9. Giang: nộp link trang cá nhân (không phải bài viết -> invalid_link)
+      '01/12/2026 08:09\tĐỗ Giang\thttps://www.facebook.com/do.giang\thttps://www.facebook.com/do.giang',
+      // 10. Khách Lạ (ngoài danh sách hội viên): nộp link share hợp lệ -> hiện riêng ở outsiders, không cộng X/Y
+      '01/12/2026 08:10\tKhách Lạ\thttps://www.facebook.com/khach.la\t' + mkShare({ postId: 's10', authorName: 'Khách Lạ', authorKeys: 'u:khach.la', sharedIds: 'num:1744562633692789', embedded: '1' }),
+    ].join('\n');
+
+    await web.ev(`
+      window.__DIEM_DANH_VERIFY_OPTIONS__ = { fastVerify: true };
+      document.getElementById('members').value = ${JSON.stringify(membersText)};
+      document.getElementById('members').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('orig-post-url').value = ${JSON.stringify(origUrl)};
+      document.getElementById('submissions').value = ${JSON.stringify(submissions10)};
+      document.getElementById('submissions').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('btn-verify').click();
+    `);
+
+    const done10 = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return !u.verifyProgressOpen && u.verifyNoteOpen && /Đã kiểm xong/i.test(u.verifyNoteText) ? u : null;
+    }, 30000);
+    await sleep(250);
+    const tAfter10 = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    const statuses10 = await web.ev(`Array.from(document.querySelectorAll('#sub-table tbody tr .badge')).map(b => b.textContent.trim())`);
+    const expectedStatuses9Member = [
+      'Không phải share bài này',
+      'Hợp lệ',
+      'Hợp lệ',
+      'Hợp lệ',
+      'Không phải share bài này',
+      'Không phải của hội viên này',
+      'Không phải của hội viên này',
+      'Không mở được',
+      'Link lỗi',
+    ];
+    check('AC1 + AC2 + AC3: 10 dòng link nộp ra đúng từng trạng thái, X/Y = 2/7, chưa nộp = 1, ngoài DS = 1, 0 cửa sổ còn lại',
+      done10 &&
+      done10.subX === '2' &&
+      done10.subY === '7' &&
+      done10.subTabs.notSubmitted === '1' &&
+      done10.subTabs.outsiders === '1' &&
+      done10.subTabs.failedMembers === '4' &&
+      JSON.stringify(statuses10) === JSON.stringify(expectedStatuses9Member) &&
+      tAfter10.mockCount === 0,
+      JSON.stringify({ x: done10 && done10.subX, y: done10 && done10.subY, tabs: done10 && done10.subTabs, statuses10, mockLeft: tAfter10.mockCount }));
+
+    // --- 3B. AC4: Chạy 30 link liên tục không bị treo, không để lại tab/cửa sổ nào ---
+    const mem30 = ['STT\tHọ tên\tLink Facebook'];
+    const sub30 = ['Thời gian\tTên\tLink cá nhân\tLink share'];
+    for (let i = 1; i <= 30; i++) {
+      const uname = 'hv.thu.' + i;
+      mem30.push(`${i}\tHội Viên ${i}\thttps://www.facebook.com/${uname}`);
+      let link;
+      if (i % 5 === 0) {
+        link = mkShare({ postId: 'b' + i, status: 'unavailable' });
+      } else if (i % 5 === 4) {
+        link = mkShare({ postId: 'b' + i, authorName: 'HV ' + i, authorKeys: 'u:' + uname, sharedIds: 'num:777666555', embedded: '1' });
+      } else {
+        link = mkRedir({ postId: 'b' + i, authorName: 'HV ' + i, authorKeys: 'u:' + uname, sharedIds: 'num:1744562633692789', embedded: '1' });
+      }
+      sub30.push(`01/12/2026 09:${String(i).padStart(2, '0')}\tHội Viên ${i}\thttps://www.facebook.com/${uname}\t${link}`);
+    }
+
+    await web.ev(`
+      window.__DIEM_DANH_VERIFY_OPTIONS__ = { fastVerify: true };
+      document.getElementById('members').value = ${JSON.stringify(mem30.join('\n'))};
+      document.getElementById('members').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('submissions').value = ${JSON.stringify(sub30.join('\n'))};
+      document.getElementById('submissions').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('btn-verify').click();
+    `);
+    const done30 = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return !u.verifyProgressOpen && u.verifyNoteOpen && /Đã kiểm xong 30 dòng nộp/i.test(u.verifyNoteText) ? u : null;
+    }, 60000);
+    await sleep(250);
+    const tAfter30 = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    check('AC4: Chạy 30 link liên tục không bị treo, X/Y = 18/30, 0 cửa sổ/tab còn lại',
+      done30 && done30.subX === '18' && done30.subY === '30' && tAfter30.mockCount === 0,
+      JSON.stringify({ x: done30 && done30.subX, y: done30 && done30.subY, note: done30 && done30.verifyNoteText, mockLeft: tAfter30.mockCount }));
+
+    // --- 3C. AC4: Huỷ giữa chừng đóng ngay cửa sổ đang mở và GIỮ LẠI kết quả đã kiểm ---
+    const subCancel = ['Tên\tLink cá nhân\tLink share'];
+    for (let i = 1; i <= 8; i++) {
+      const uname = 'hv.thu.' + i;
+      const link = mkShare({ postId: 'c' + i, delay: '700', authorName: 'HV ' + i, authorKeys: 'u:' + uname, sharedIds: 'num:1744562633692789', embedded: '1' });
+      subCancel.push(`Hội Viên ${i}\thttps://www.facebook.com/${uname}\t${link}`);
+    }
+    await web.ev(`
+      window.__DIEM_DANH_VERIFY_OPTIONS__ = { fastVerify: true };
+      document.getElementById('submissions').value = ${JSON.stringify(subCancel.join('\n'))};
+      document.getElementById('submissions').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('btn-verify').click();
+    `);
+    // Đợi ít nhất 2 link đã kiểm xong rồi bấm Huỷ
+    const midVerify = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return u.verifyProgressOpen && parseInt(u.subX, 10) >= 2 ? u : null;
+    }, 15000);
+    await web.ev(`document.getElementById('btn-verify-cancel').click()`);
+    const afterVerifyCancel = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      const t = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+      return !u.verifyProgressOpen && t.mockCount === 0 ? u : null;
+    }, 8000);
+    const keptValid = afterVerifyCancel ? parseInt(afterVerifyCancel.subX, 10) : 0;
+    check('AC4: Bấm Huỷ giữa chừng đóng ngay cửa sổ đang mở (0 còn lại) và giữ lại kết quả đã kiểm',
+      !!midVerify && !!afterVerifyCancel && /Đã huỷ/i.test(afterVerifyCancel.verifyNoteText) && keptValid >= 2 && keptValid < 8,
+      JSON.stringify({ keptValid, note: afterVerifyCancel && afterVerifyCancel.verifyNoteText }));
+
+    // --- 3D. Chuyển sang chế độ cũ "Quét khung lượt chia sẻ" (AC-Reg) ---
+    await web.ev(`document.getElementById('btn-mode-scan').click()`);
+
     const probe = await openTab(b3.cdp, baseUrl + '/test/mock-facebook.html?variant=plain&n=20&batch=8&delay=50', null);
     const mockPlain = await probe.ev(`window.__MOCK__.expected`);
     await b3.cdp.send('Target.closeTarget', { targetId: probe.targetId });
 
-    const web = await openTab(b3.cdp, baseUrl + '/index.html', netLog);
     const noIncog = await waitCond(async () => {
       const u = await web.ev(READ_STATE);
       return u.extState === 'no_incognito' ? u : null;
     }, 4000);
-    check('AC3: Phát hiện máy chưa bật chế độ ẩn danh cho extension ngay khi mở trang',
+    check('AC-Reg (chế độ quét cũ): Phát hiện máy chưa bật ẩn danh khi chuyển sang chế độ Quét khung lượt chia sẻ',
       noIncog && noIncog.guideOpen && noIncog.incogStepsOpen,
       noIncog ? noIncog.extPill : 'timeout');
 
@@ -487,7 +701,7 @@ async function runForBrowser(label, exe, baseUrl) {
       return u.errOpen && /ẩn danh/i.test(u.errTitle) ? u : null;
     }, 4000);
     const tAfterBlocked = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
-    check('AC3: Khi chưa bật ẩn danh, bấm Check báo rõ + hướng dẫn bật và KHÔNG tự mở tab thường',
+    check('AC-Reg (chế độ quét cũ): Khi chưa bật ẩn danh, bấm Check báo rõ + hướng dẫn bật và KHÔNG tự mở tab thường',
       blockedNoIncog && blockedNoIncog.guideOpen && tAfterBlocked.mockCount === 0,
       blockedNoIncog ? blockedNoIncog.errTitle : 'timeout');
 
@@ -512,7 +726,7 @@ async function runForBrowser(label, exe, baseUrl) {
       ? await web.ev(`DiemDanhCore.parseShares(document.getElementById('shares').value).sharers.map(s => s.url)`)
       : [];
 
-    check('AC3 + AC1: Bật xong chế độ ẩn danh, bấm Check lại (không cần F5) mở cửa sổ ẩn danh thật, tự đóng và ra X/Y = 1/2',
+    check('AC-Reg (chế độ quét cũ): Bật xong ẩn danh, bấm Check lại mở cửa sổ ẩn danh, tự đóng và ra X/Y = 1/2',
       doneAfterToggle && sawRealIncognitoWindow && afterPlainTargets.incogCount === 0 && JSON.stringify(gotPlainUrls) === JSON.stringify(mockPlain.map((p) => p.url)),
       JSON.stringify({ sawRealIncognitoWindow, incogLeft: afterPlainTargets.incogCount, got: gotPlainUrls.length }));
 
@@ -603,7 +817,7 @@ async function runForBrowser(label, exe, baseUrl) {
       /normal_fb_mock_session=keep_alive_123/.test(normalState.cookie) && normalState.ls === 'still_logged_in',
       JSON.stringify(normalState));
 
-    // Chặn trang lạ (/evil.html)
+    // Chặn trang lạ (/evil.html) với cả lệnh START_SCAN lẫn START_VERIFY_LINKS
     const evil = await openTab(b3.cdp, baseUrl + '/evil.html', netLog);
     const evilRes = await evil.ev(`new Promise((resolve) => {
       const timer = setTimeout(() => resolve({ blockedBySilence: true }), 600);
@@ -611,10 +825,11 @@ async function runForBrowser(label, exe, baseUrl) {
         if (ev.data && ev.data.__channel === 'diem-danh-share:ext->web') { clearTimeout(timer); resolve(ev.data); }
       });
       window.postMessage({ __channel: 'diem-danh-share:web->ext', type: 'START_SCAN', reqId: 'e1', postUrl: ${JSON.stringify(postUrlPlain)} }, '*');
+      window.postMessage({ __channel: 'diem-danh-share:web->ext', type: 'START_VERIFY_LINKS', reqId: 'e2', origUrl: ${JSON.stringify(origUrl)}, items: [{ id: 'x', url: ${JSON.stringify(origUrl)} }] }, '*');
     })`);
     const tAfterEvil = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
-    check('Trang khác (/evil.html) gửi lệnh bị từ chối, không mở cửa sổ ẩn danh',
-      tAfterEvil.incogCount === 0 && (evilRes.blockedBySilence || evilRes.code === 'FORBIDDEN_ORIGIN'));
+    check('Trang khác (/evil.html) gửi lệnh (scan/verify) bị từ chối, không mở cửa sổ nào',
+      tAfterEvil.incogCount === 0 && tAfterEvil.mockCount === 0 && (evilRes.blockedBySilence || evilRes.code === 'FORBIDDEN_ORIGIN'));
 
     // AC-Reg: Dán tay dự phòng
     await web.ev(`
