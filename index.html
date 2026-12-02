@@ -12,15 +12,78 @@
 <link rel="stylesheet" href="css/diem-danh.css">
 </head>
 <body>
-<header class="masthead">
-  <div class="wrap">
-    <h1>Điểm danh share</h1>
-    <p class="lede">Dán danh sách hội viên, link bài gốc và danh sách link share hội viên nộp (từ Google Sheet) rồi bấm <strong>Check</strong>. Tiện ích tự mở từng link để kiểm đúng bài gốc, đúng hội viên đăng và tổng hợp ngay X/Y.</p>
-    <p class="privacy">Mọi thứ chạy trên máy này, chỉ đọc trang để kiểm tra và không thực hiện thao tác ghi nào trên Facebook. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
+<header class="masthead" id="hero-header">
+  <div class="hero-grid-bg" aria-hidden="true"></div>
+  <div class="wrap hero-layout">
+    <div class="hero-copy">
+      <span class="hero-eyebrow">CÔNG CỤ ĐỐI CHIẾU LƯỢT CHIA SẺ</span>
+      <h1>Điểm danh share</h1>
+      <p class="lede">Dán danh sách hội viên, link bài gốc và danh sách link share hội viên nộp (từ Google Sheet) rồi bấm <strong>Check</strong>. Tiện ích tự mở từng link để kiểm đúng bài gốc, đúng hội viên đăng và tổng hợp ngay X/Y.</p>
+      <p class="privacy">Mọi thứ chạy trên máy này, chỉ đọc trang để kiểm tra và không thực hiện thao tác ghi nào trên Facebook. Danh sách hội viên và kết quả không được gửi đi đâu.</p>
+      <div class="hero-badges" aria-hidden="true">
+        <span class="hero-badge">Xử lý nội bộ trên trình duyệt</span>
+        <span class="hero-badge">Chỉ xem bài, không thao tác ghi</span>
+        <span class="hero-badge">Copy thẳng ra Excel / Sheets</span>
+      </div>
+    </div>
+
+    <div class="hero-visual" id="hero-visual">
+      <canvas id="hero-canvas" class="hero-canvas" data-scene="attendance" aria-hidden="true"></canvas>
+      <!-- Bản tĩnh dự phòng khi máy không hỗ trợ WebGL -->
+      <div class="hero-fallback" id="hero-fallback" hidden>
+        <svg viewBox="0 0 460 310" role="img" aria-label="Minh hoạ sổ điểm danh 3D">
+          <defs>
+            <linearGradient id="hfb-face" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ffffff"/>
+              <stop offset="100%" stop-color="#ece5fb"/>
+            </linearGradient>
+            <linearGradient id="hfb-clip" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#fad961"/>
+              <stop offset="100%" stop-color="#d49517"/>
+            </linearGradient>
+            <linearGradient id="hfb-back" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#623ab8"/>
+              <stop offset="100%" stop-color="#381d75"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="234" cy="278" rx="142" ry="17" fill="#381d75" opacity="0.16"/>
+          <circle cx="234" cy="148" r="118" fill="none" stroke="#b9a4ea" stroke-width="3" opacity="0.45"/>
+          <g transform="translate(116 24) rotate(-3 114 120)">
+            <rect x="8" y="20" width="222" height="228" rx="22" fill="url(#hfb-back)"/>
+            <rect x="0" y="14" width="222" height="228" rx="22" fill="url(#hfb-face)" stroke="#cbbbe9" stroke-width="2"/>
+            <rect x="71" y="2" width="80" height="28" rx="10" fill="url(#hfb-clip)"/>
+            <circle cx="111" cy="16" r="5" fill="#fff9db"/>
+            <rect x="26" y="60" width="124" height="14" rx="7" fill="#cfc3ea"/>
+            <circle cx="180" cy="67" r="14" fill="#0d7a6f"/>
+            <polyline points="173,67 178,72 188,61" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="26" y="100" width="104" height="14" rx="7" fill="#cfc3ea"/>
+            <circle cx="180" cy="107" r="14" fill="#46268a"/>
+            <polyline points="173,107 178,112 188,101" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="26" y="140" width="130" height="14" rx="7" fill="#cfc3ea"/>
+            <circle cx="180" cy="147" r="14" fill="#0d7a6f"/>
+            <polyline points="173,147 178,152 188,141" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="26" y="180" width="92" height="14" rx="7" fill="#e4dcf4"/>
+            <circle cx="180" cy="187" r="14" fill="#e6a219"/>
+          </g>
+          <g transform="translate(30 88) rotate(-6)">
+            <rect x="0" y="4" width="82" height="52" rx="12" fill="#d5c8ee"/>
+            <rect x="0" y="0" width="82" height="52" rx="12" fill="#ffffff" stroke="#c8b8e8" stroke-width="1.5"/>
+            <rect x="13" y="16" width="54" height="8" rx="4" fill="#46268a"/>
+            <rect x="13" y="30" width="36" height="7" rx="3.5" fill="#d6cbe9"/>
+          </g>
+          <g transform="translate(346 146) rotate(5)">
+            <rect x="0" y="4" width="84" height="52" rx="12" fill="#bce6df"/>
+            <rect x="0" y="0" width="84" height="52" rx="12" fill="#ffffff" stroke="#9fdcd3" stroke-width="1.5"/>
+            <rect x="13" y="16" width="56" height="8" rx="4" fill="#0d7a6f"/>
+            <rect x="13" y="30" width="38" height="7" rx="3.5" fill="#cbece7"/>
+          </g>
+        </svg>
+      </div>
+    </div>
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap main-stage">
   <div class="mode-bar" id="mode-bar" role="group" aria-label="Chọn chế độ điểm danh">
     <button type="button" class="mode-btn" id="btn-mode-submit" data-mode="submit" aria-pressed="true">
       <span class="mode-title">Kiểm link share hội viên nộp</span>
@@ -90,11 +153,16 @@
           </div>
 
           <div class="check-progress" id="verify-progress" hidden>
-            <div class="progress-main">
-              <span class="pulse" aria-hidden="true"></span>
-              <p class="progress-text" id="verify-stage" role="status" aria-live="polite">Đang đọc bài viết gốc…</p>
+            <div class="progress-head">
+              <div class="progress-main">
+                <span class="spinner-3d" aria-hidden="true"><span class="pulse"></span></span>
+                <p class="progress-text" id="verify-stage" role="status" aria-live="polite">Đang đọc bài viết gốc…</p>
+              </div>
+              <button type="button" class="btn btn-cancel" id="btn-verify-cancel">Huỷ</button>
             </div>
-            <button type="button" class="btn btn-cancel" id="btn-verify-cancel">Huỷ</button>
+            <div class="progress-track-3d" id="verify-bar-track" aria-hidden="true">
+              <span class="progress-fill-3d is-indeterminate" id="verify-bar-fill"></span>
+            </div>
           </div>
 
           <p class="check-note" id="verify-note" role="status" aria-live="polite" hidden></p>
@@ -130,11 +198,16 @@
           </div>
 
           <div class="check-progress" id="check-progress" hidden>
-            <div class="progress-main">
-              <span class="pulse" aria-hidden="true"></span>
-              <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
+            <div class="progress-head">
+              <div class="progress-main">
+                <span class="spinner-3d" aria-hidden="true"><span class="pulse"></span></span>
+                <p class="progress-text" id="check-stage" role="status" aria-live="polite">Đang mở bài viết…</p>
+              </div>
+              <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
             </div>
-            <button type="button" class="btn btn-cancel" id="btn-cancel">Huỷ</button>
+            <div class="progress-track-3d" id="check-bar-track" aria-hidden="true">
+              <span class="progress-fill-3d is-indeterminate" id="check-bar-fill"></span>
+            </div>
           </div>
 
           <p class="check-note" id="check-note" role="status" aria-live="polite" hidden></p>
@@ -169,10 +242,21 @@
     </div>
 
     <div class="summary" id="submit-summary" hidden>
-      <p class="tally" aria-live="polite">
-        <span class="tally-x" id="sub-tally-x">0</span><span class="tally-y">/<span id="sub-tally-y">0</span></span>
-        <span class="tally-label">hội viên đã share hợp lệ</span>
-      </p>
+      <div class="tally-head">
+        <div class="tally-main">
+          <p class="tally" aria-live="polite">
+            <span class="tally-x" id="sub-tally-x">0</span><span class="tally-y">/<span id="sub-tally-y">0</span></span>
+            <span class="tally-label">hội viên đã share hợp lệ</span>
+          </p>
+        </div>
+        <div class="ring-3d" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <circle class="ring-track" cx="50" cy="50" r="39"></circle>
+            <circle class="ring-fill" id="sub-ring-fill" cx="50" cy="50" r="39"></circle>
+          </svg>
+          <span class="ring-pct" id="sub-ring-pct">0%</span>
+        </div>
+      </div>
       <div class="bar" id="sub-bar" aria-hidden="true">
         <span class="seg seg-shared"></span><span class="seg seg-name"></span><span class="seg seg-not"></span>
       </div>
@@ -216,11 +300,22 @@
     </div>
 
     <div class="summary" id="summary" hidden>
-      <p class="tally" aria-live="polite">
-        <span class="tally-x" id="tally-x">0</span><span class="tally-y">/<span id="tally-y">0</span></span>
-        <span class="tally-label">hội viên đã share</span>
-      </p>
-      <p class="tally-check" id="tally-check" hidden><span class="marker">+<span id="tally-k">0</span> khớp theo tên — cần kiểm tra</span></p>
+      <div class="tally-head">
+        <div class="tally-main">
+          <p class="tally" aria-live="polite">
+            <span class="tally-x" id="tally-x">0</span><span class="tally-y">/<span id="tally-y">0</span></span>
+            <span class="tally-label">hội viên đã share</span>
+          </p>
+          <p class="tally-check" id="tally-check" hidden><span class="marker">+<span id="tally-k">0</span> khớp theo tên — cần kiểm tra</span></p>
+        </div>
+        <div class="ring-3d" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <circle class="ring-track" cx="50" cy="50" r="39"></circle>
+            <circle class="ring-fill" id="scan-ring-fill" cx="50" cy="50" r="39"></circle>
+          </svg>
+          <span class="ring-pct" id="scan-ring-pct">0%</span>
+        </div>
+      </div>
       <div class="bar" id="bar" aria-hidden="true">
         <span class="seg seg-shared"></span><span class="seg seg-name"></span><span class="seg seg-not"></span>
       </div>
@@ -262,6 +357,7 @@
 <script src="js/core.js"></script>
 <script src="js/submit-core.js"></script>
 <script src="js/sample-data.js"></script>
+<script src="js/hero-3d.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

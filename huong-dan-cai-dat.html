@@ -11,11 +11,44 @@
 <link rel="stylesheet" href="css/huong-dan.css">
 </head>
 <body>
-<header class="masthead">
-  <div class="guide-wrap">
-    <a class="guide-back" href="index.html">← Quay về trang Điểm danh share</a>
-    <h1>Hướng dẫn cài đặt tiện ích</h1>
-    <p class="lede">Cài một lần duy nhất trên máy tính (khoảng 1 phút). Ở chế độ chính <strong>Kiểm link share hội viên nộp</strong>, tiện ích chỉ cần cài xong Bước 2 là chạy được ngay (dùng trình duyệt đang đăng nhập Facebook, chỉ xem không thao tác). Bước 3 (bật chế độ ẩn danh) chỉ cần nếu bạn muốn dùng thêm chế độ cũ <em>Quét khung lượt chia sẻ</em>.</p>
+<header class="masthead" id="hero-header">
+  <div class="hero-grid-bg" aria-hidden="true"></div>
+  <div class="guide-wrap guide-hero-layout">
+    <div class="hero-copy">
+      <a class="guide-back" href="index.html">← Quay về trang Điểm danh share</a>
+      <span class="hero-eyebrow">HƯỚNG DẪN CÀI TIỆN ÍCH V1.2.0</span>
+      <h1>Hướng dẫn cài đặt tiện ích</h1>
+      <p class="lede">Cài một lần duy nhất trên máy tính (khoảng 1 phút). Ở chế độ chính <strong>Kiểm link share hội viên nộp</strong>, tiện ích chỉ cần cài xong Bước 2 là chạy được ngay (dùng trình duyệt đang đăng nhập Facebook, chỉ xem không thao tác). Bước 3 (bật chế độ ẩn danh) chỉ cần nếu bạn muốn dùng thêm chế độ cũ <em>Quét khung lượt chia sẻ</em>.</p>
+    </div>
+    <div class="hero-visual guide-hero-visual" id="hero-visual">
+      <canvas id="hero-canvas" class="hero-canvas" data-scene="guide" aria-hidden="true"></canvas>
+      <div class="hero-fallback" id="hero-fallback" hidden>
+        <svg viewBox="0 0 420 260" role="img" aria-label="Minh hoạ khối tiện ích Điểm danh share 3D">
+          <defs>
+            <linearGradient id="gfb-cube" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#6841c2"/>
+              <stop offset="100%" stop-color="#351b70"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="210" cy="232" rx="124" ry="15" fill="#351b70" opacity="0.16"/>
+          <circle cx="210" cy="126" r="98" fill="none" stroke="#baa6ea" stroke-width="2.5" opacity="0.45"/>
+          <rect x="142" y="62" width="124" height="124" rx="28" fill="#2b145c"/>
+          <rect x="136" y="54" width="124" height="124" rx="28" fill="url(#gfb-cube)"/>
+          <circle cx="198" cy="116" r="38" fill="#ffffff"/>
+          <polyline points="180,117 193,130 218,101" fill="none" stroke="#e6a219" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+          <g transform="translate(36 130) rotate(-6)">
+            <rect width="78" height="46" rx="11" fill="#ffffff" stroke="#c8b8e8" stroke-width="1.5"/>
+            <rect x="12" y="14" width="52" height="8" rx="4" fill="#e6a219"/>
+            <rect x="12" y="28" width="34" height="6" rx="3" fill="#d5cae9"/>
+          </g>
+          <g transform="translate(302 58) rotate(5)">
+            <rect width="80" height="46" rx="11" fill="#ffffff" stroke="#9fdcd3" stroke-width="1.5"/>
+            <rect x="12" y="14" width="54" height="8" rx="4" fill="#0d7a6f"/>
+            <rect x="12" y="28" width="36" height="6" rx="3" fill="#cbece7"/>
+          </g>
+        </svg>
+      </div>
+    </div>
   </div>
 </header>
 
@@ -268,6 +301,7 @@
   <p><a href="index.html">← Quay về trang Điểm danh share</a></p>
 </footer>
 
+<script src="js/hero-3d.js"></script>
 <script src="js/huong-dan.js"></script>
 </body>
 </html>

@@ -60,6 +60,7 @@
     btnVerifyCancel: $('btn-verify-cancel'),
     verifyProgress: $('verify-progress'),
     verifyStage: $('verify-stage'),
+    verifyBarFill: $('verify-bar-fill'),
     verifyNote: $('verify-note'),
     verifyError: $('verify-error'),
     verifyErrorTitle: $('verify-error-title'),
@@ -72,6 +73,8 @@
     submitGroups: $('submit-groups'),
     subTallyX: $('sub-tally-x'),
     subTallyY: $('sub-tally-y'),
+    subRingFill: $('sub-ring-fill'),
+    subRingPct: $('sub-ring-pct'),
     subSegs: Array.from(document.querySelectorAll('#sub-bar .seg')),
     subMeta: $('sub-meta'),
     subWarnings: $('sub-warnings'),
@@ -94,6 +97,7 @@
     btnCancel: $('btn-cancel'),
     checkProgress: $('check-progress'),
     checkStage: $('check-stage'),
+    checkBarFill: $('check-bar-fill'),
     checkNote: $('check-note'),
     checkError: $('check-error'),
     checkErrorTitle: $('check-error-title'),
@@ -105,6 +109,8 @@
     tallyY: $('tally-y'),
     tallyK: $('tally-k'),
     tallyCheck: $('tally-check'),
+    scanRingFill: $('scan-ring-fill'),
+    scanRingPct: $('scan-ring-pct'),
     segs: Array.from(document.querySelectorAll('#bar .seg')),
     scan: $('scan'),
     warnings: $('warnings'),
@@ -161,6 +167,102 @@
 
   const fmt = (n) => Number(n).toLocaleString('vi-VN');
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RING_CIRC = 245.04;
+
+  el.subTabs.forEach((b, idx) => b.style.setProperty('--stagger', String(idx)));
+  el.tabs.forEach((b, idx) => b.style.setProperty('--stagger', String(idx)));
+
+  function setHeroBusy(busy) {
+    if (window.__DIEM_DANH_HERO_3D__ && typeof window.__DIEM_DANH_HERO_3D__.setBusy === 'function') {
+      window.__DIEM_DANH_HERO_3D__.setBusy(!!busy);
+    }
+  }
+
+  function triggerGroupsReveal(groupsEl) {
+    if (!groupsEl || reduceMotion()) return;
+    groupsEl.classList.remove('is-revealing');
+    void groupsEl.offsetWidth;
+    groupsEl.classList.add('is-revealing');
+  }
+
+  const tallyAnim = {
+    sub: { raf: 0, popTimer: 0, curX: 0, curY: 0, targetX: 0, targetY: 0 },
+    scan: { raf: 0, popTimer: 0, curX: 0, curY: 0, targetX: 0, targetY: 0 },
+  };
+
+  function updateRing(ringFillEl, ringPctEl, x, y) {
+    if (!ringFillEl || !ringPctEl) return;
+    const ratio = y > 0 ? Math.max(0, Math.min(1, x / y)) : 0;
+    ringFillEl.style.strokeDashoffset = (RING_CIRC * (1 - ratio)).toFixed(2);
+    ringPctEl.textContent = Math.round(ratio * 100) + '%';
+  }
+
+  function pulseTallyEl(tState, xEl) {
+    if (!xEl || reduceMotion()) return;
+    clearTimeout(tState.popTimer);
+    xEl.classList.add('is-popping');
+    tState.popTimer = setTimeout(() => xEl.classList.remove('is-popping'), 200);
+  }
+
+  function snapTally(key, xEl, yEl, ringFillEl, ringPctEl) {
+    const t = tallyAnim[key];
+    if (!t) return;
+    if (t.raf) { cancelAnimationFrame(t.raf); t.raf = 0; }
+    t.curX = t.targetX;
+    t.curY = t.targetY;
+    if (xEl) xEl.textContent = fmt(t.targetX);
+    if (yEl) yEl.textContent = fmt(t.targetY);
+    updateRing(ringFillEl, ringPctEl, t.targetX, t.targetY);
+  }
+
+  function animateTallyPair(key, xEl, yEl, ringFillEl, ringPctEl, nextX, nextY) {
+    const t = tallyAnim[key];
+    const startX = t.curX;
+    const startY = t.curY;
+    t.targetX = nextX;
+    t.targetY = nextY;
+    if (t.raf) { cancelAnimationFrame(t.raf); t.raf = 0; }
+
+    updateRing(ringFillEl, ringPctEl, nextX, nextY);
+
+    const dx = Math.abs(nextX - startX);
+    const dy = Math.abs(nextY - startY);
+    if (reduceMotion() || (nextX === 0 && nextY === 0) || (dx < 2 && dy < 2)) {
+      t.curX = nextX;
+      t.curY = nextY;
+      xEl.textContent = fmt(nextX);
+      yEl.textContent = fmt(nextY);
+      if (dx === 1 && nextX > startX) pulseTallyEl(t, xEl);
+      return;
+    }
+
+    const dur = 320;
+    const t0 = performance.now();
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      if (p >= 1) {
+        t.raf = 0;
+        t.curX = nextX;
+        t.curY = nextY;
+        xEl.textContent = fmt(nextX);
+        yEl.textContent = fmt(nextY);
+        pulseTallyEl(t, xEl);
+        return;
+      }
+      const ease = 1 - Math.pow(1 - p, 3);
+      let vx = Math.round(startX + (nextX - startX) * ease);
+      let vy = Math.round(startY + (nextY - startY) * ease);
+      // Không chạm đích sớm trước khung cuối để X và Y luôn khớp đồng thời ở khung kết thúc
+      if (nextX > startX && vx >= nextX) vx = nextX - 1;
+      if (nextY > startY && vy >= nextY) vy = nextY - 1;
+      t.curX = vx;
+      t.curY = vy;
+      xEl.textContent = fmt(vx);
+      yEl.textContent = fmt(vy);
+      t.raf = requestAnimationFrame(step);
+    };
+    t.raf = requestAnimationFrame(step);
+  }
 
   /** Tạo phần tử DOM; chuỗi con luôn được chèn dưới dạng chữ (không bao giờ là HTML). */
   function h(tag, props) {
@@ -424,8 +526,7 @@
   }
 
   function renderSummary(r) {
-    el.tallyX.textContent = fmt(r.X);
-    el.tallyY.textContent = fmt(r.Y);
+    animateTallyPair('scan', el.tallyX, el.tallyY, el.scanRingFill, el.scanRingPct, r.X, r.Y);
     el.tallyK.textContent = fmt(r.K);
     el.tallyCheck.hidden = r.K === 0;
     const pct = (n) => (r.Y ? (n / r.Y) * 100 : 0).toFixed(3) + '%';
@@ -652,14 +753,18 @@
     renderSubmissionsStatus();
     const sum = (state.submitSummary = S.summarizeSubmissions(state.members, state.submissions, state.verifyResults));
     el.subCopyMsg.textContent = '';
+    const wasHidden = el.submitGroups.hidden;
     const has = state.members.rows.length > 0 || state.submissions.rows.length > 0;
     el.submitEmpty.hidden = has;
     el.submitSummary.hidden = !has;
     el.submitGroups.hidden = !has;
-    if (!has) return;
+    if (!has) {
+      tallyAnim.sub.targetX = 0; tallyAnim.sub.targetY = 0;
+      snapTally('sub', el.subTallyX, el.subTallyY, el.subRingFill, el.subRingPct);
+      return;
+    }
 
-    el.subTallyX.textContent = fmt(sum.X);
-    el.subTallyY.textContent = fmt(sum.Y);
+    animateTallyPair('sub', el.subTallyX, el.subTallyY, el.subRingFill, el.subRingPct, sum.X, sum.Y);
     const pct = (n) => (sum.Y ? (n / sum.Y) * 100 : 0).toFixed(3) + '%';
     el.subSegs[0].style.width = pct(sum.X);
     el.subSegs[1].style.width = pct(sum.groups.failedMembers.length);
@@ -674,6 +779,7 @@
       btn.setAttribute('aria-pressed', g === state.subGroup ? 'true' : 'false');
     }
     renderSubmitTable(sum);
+    if (wasHidden) triggerGroupsReveal(el.submitGroups);
   }
 
   function render() {
@@ -682,6 +788,7 @@
     const r = (state.result = C.compare(state.members, state.shares));
     renderSharesStatus();
     el.copyMsg.textContent = '';
+    const wasScanHidden = el.groups.hidden;
     const hasScan = state.members.rows.length > 0;
     el.empty.hidden = hasScan;
     el.summary.hidden = !hasScan;
@@ -690,6 +797,10 @@
       renderSummary(r);
       renderTabs(r);
       renderTable(r);
+      if (wasScanHidden) triggerGroupsReveal(el.groups);
+    } else {
+      tallyAnim.scan.targetX = 0; tallyAnim.scan.targetY = 0;
+      snapTally('scan', el.tallyX, el.tallyY, el.scanRingFill, el.scanRingPct);
     }
     if (S) renderSubmitMode();
   }
@@ -1066,8 +1177,21 @@
     const elapsed = fmtElapsed(Date.now() - state.verify.startedAt);
     if (state.verify.stage === 'reading_original') {
       el.verifyStage.textContent = 'Đang đọc thông tin bài viết gốc… (' + elapsed + ')';
+      if (el.verifyBarFill) {
+        el.verifyBarFill.classList.add('is-indeterminate');
+        el.verifyBarFill.style.width = '42%';
+      }
     } else {
       el.verifyStage.textContent = 'Đang kiểm link ' + fmt(state.verify.current) + '/' + fmt(state.verify.total) + '… (' + elapsed + ')';
+      if (el.verifyBarFill) {
+        if (state.verify.total > 0) {
+          el.verifyBarFill.classList.remove('is-indeterminate');
+          const ratio = Math.max(0.08, Math.min(1, state.verify.current / state.verify.total));
+          el.verifyBarFill.style.width = Math.round(ratio * 100) + '%';
+        } else {
+          el.verifyBarFill.classList.add('is-indeterminate');
+        }
+      }
     }
   }
 
@@ -1086,6 +1210,7 @@
     el.btnVerifyCancel.disabled = false;
     el.btnVerifyCancel.textContent = 'Huỷ';
     el.verifyProgress.hidden = false;
+    setHeroBusy(true);
     renderVerifyProgress();
     clearInterval(state.verify.timer);
     state.verify.timer = setInterval(renderVerifyProgress, 1000);
@@ -1103,6 +1228,7 @@
     el.submissions.disabled = false;
     el.btnVerifyCancel.disabled = false;
     el.btnVerifyCancel.textContent = 'Huỷ';
+    setHeroBusy(false);
   }
 
   function markRemainingUnchecked() {
@@ -1358,6 +1484,7 @@
     el.btnCancel.disabled = false;
     el.btnCancel.textContent = 'Huỷ';
     el.checkProgress.hidden = false;
+    setHeroBusy(true);
     renderScanProgress();
     clearInterval(state.scan.timer);
     state.scan.timer = setInterval(renderScanProgress, 1000);
@@ -1374,6 +1501,7 @@
     el.postUrl.disabled = false;
     el.btnCancel.disabled = false;
     el.btnCancel.textContent = 'Huỷ';
+    setHeroBusy(false);
   }
 
   async function onCheckClick() {
@@ -1510,6 +1638,8 @@
       }
       state.verify.checkedAt = new Date().toLocaleString('vi-VN');
       renderSubmitMode();
+      snapTally('sub', el.subTallyX, el.subTallyY, el.subRingFill, el.subRingPct);
+      triggerGroupsReveal(el.submitGroups);
       const sum = state.submitSummary;
       showVerifyNote(
         'Đã kiểm xong ' + fmt(state.submissions.rows.length) + ' dòng nộp trong ' + elapsed +
@@ -1558,6 +1688,7 @@
       later.shares.cancel();
       applyShares();
       render();
+      triggerGroupsReveal(el.groups);
       showCheckNote(
         'Đã quét xong trong cửa sổ ẩn danh: thấy ' + fmt(msg.count || state.shares.sharers.length) + ' người share công khai' +
         (msg.fbCount ? ' (Facebook báo: ' + msg.fbCount + ')' : '') + '. Cửa sổ ẩn danh đã tự đóng.'
