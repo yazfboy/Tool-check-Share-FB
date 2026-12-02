@@ -109,9 +109,9 @@
           <label for="submissions" class="sub-label">Danh sách link hội viên nộp (từ Google Sheet)</label>
           <button type="button" class="btn-text" id="btn-show-guide-sub" hidden>Hướng dẫn tiện ích</button>
         </div>
-        <p class="hint" id="submissions-hint">Mỗi dòng gồm link trang cá nhân hội viên và link bài share (có thể kèm cột Thời gian, Họ tên từ Google Form). Tiện ích mở lần lượt bằng tab thường chỉ để xem, có nghỉ ngẫu nhiên giữa các link.</p>
+        <p class="hint" id="submissions-hint">Chỉ cần dán mỗi dòng <strong>1 link bài share</strong> (tool tự đọc người đăng để đối chiếu với danh sách hội viên ở ô 1), hoặc dán nguyên bảng từ Google Sheet (có thể kèm cột Thời gian, Họ tên, Link trang cá nhân nếu có).</p>
         <textarea id="submissions" class="shares-ta" spellcheck="false" wrap="off" autocomplete="off" aria-describedby="submissions-hint submissions-status"
-          placeholder="Thời gian&#9;Họ và tên&#9;Link Facebook&#9;Link bài share&#10;01/12/2026 19:00&#9;Nguyễn Văn An&#9;https://www.facebook.com/an.nguyen&#9;https://www.facebook.com/share/p/..."></textarea>
+          placeholder="Chỉ cần dán link bài share (mỗi dòng 1 link):&#10;https://www.facebook.com/share/p/...&#10;https://www.facebook.com/ten.hoi.vien/posts/pfbid...&#10;&#10;Hoặc dán cả bảng Google Sheet (có/không cột link trang cá nhân)."></textarea>
         <div class="field-foot">
           <p class="status" id="submissions-status" aria-live="polite"></p>
           <button type="button" class="btn-text danger" id="btn-clear-submissions">Xoá</button>

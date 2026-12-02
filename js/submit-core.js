@@ -493,7 +493,8 @@
       let rawMemberCell = memberCol >= 0 ? (cells[memberCol] || '') : '';
       let rawShareCell = shareCol >= 0 ? (cells[shareCol] || '') : '';
 
-      // Xử lý linh hoạt trường hợp chỉ có 1 cột chứa cả 2 link, hoặc dòng đảo vị trí cột
+      // Xử lý linh hoạt trường hợp chỉ dán link bài share (không có cột link trang cá nhân),
+      // hoặc chỉ có 1 cột chứa cả 2 link cách nhau bằng khoảng trắng, hoặc dòng thiếu cột.
       if (memberCol < 0 || shareCol < 0) {
         const allUrls = [];
         for (let j = 0; j < cells.length; j++) {
@@ -501,26 +502,57 @@
           const us = extractUrls(cells[j]);
           for (const u of us) allUrls.push({ url: u, col: j });
         }
-        for (const item of allUrls) {
-          const pPost = parsePostUrl(item.url, opts);
-          const pProf = !pPost.ok ? C.normalizeLink(item.url) : { ok: false };
-          if (!rawMemberCell && pProf.ok) {
-            rawMemberCell = item.url;
-          } else if (!rawShareCell && pPost.ok) {
-            rawShareCell = item.url;
+
+        if (shareCol >= 0 && memberCol < 0) {
+          // Bảng có cột link bài share và KHÔNG có cột link trang cá nhân (chế độ chỉ nộp link share)
+          // Chỉ tách link trang cá nhân nếu cùng dòng có >= 2 URL (1 profile + 1 post)
+          if (allUrls.length >= 2) {
+            let foundProf = '';
+            let foundPost = '';
+            for (const item of allUrls) {
+              const pPost = parsePostUrl(item.url, opts);
+              const pProf = !pPost.ok ? C.normalizeLink(item.url) : { ok: false };
+              if (!foundProf && pProf.ok) foundProf = item.url;
+              else if (!foundPost && pPost.ok) foundPost = item.url;
+            }
+            if (foundProf && foundPost) {
+              rawMemberCell = foundProf;
+              rawShareCell = foundPost;
+            }
           }
-        }
-        // Nếu vẫn còn dư URL chưa gắn (ví dụ dòng dán 2 link trang cá nhân hoặc 1 link ngoài FB)
-        for (const item of allUrls) {
-          if (item.url === rawMemberCell || item.url === rawShareCell) continue;
-          if (!rawShareCell) rawShareCell = item.url;
-          else if (!rawMemberCell) rawMemberCell = item.url;
-        }
-        // Nếu ô link share không chứa URL nào nhưng có chữ ở cột không phải thời gian/tên/hội viên
-        if (!rawShareCell && cells.length >= 2) {
-          for (let j = cells.length - 1; j >= 0; j--) {
-            if (j === timeCol || j === nameCol || j === memberCol) continue;
-            if (cells[j] && cells[j] !== rawMemberCell) { rawShareCell = cells[j]; break; }
+        } else if (allUrls.length >= 2) {
+          // Có từ 2 URL trở lên trên dòng (ví dụ dán "link_profile link_share" trên 1 dòng)
+          for (const item of allUrls) {
+            const pPost = parsePostUrl(item.url, opts);
+            const pProf = !pPost.ok ? C.normalizeLink(item.url) : { ok: false };
+            if (!rawMemberCell && pProf.ok) {
+              rawMemberCell = item.url;
+            } else if (!rawShareCell && pPost.ok) {
+              rawShareCell = item.url;
+            }
+          }
+          for (const item of allUrls) {
+            if (item.url === rawMemberCell || item.url === rawShareCell) continue;
+            if (!rawShareCell) rawShareCell = item.url;
+            else if (!rawMemberCell) rawMemberCell = item.url;
+          }
+        } else if (allUrls.length === 1) {
+          // Chỉ có 1 URL trên dòng:
+          // - Nếu có cột link hội viên riêng (memberCol >= 0) và URL nằm đúng cột hội viên -> giữ ở rawMemberCell.
+          // - Ngược lại (chỉ dán mỗi dòng 1 link bài share, không cần link trang cá nhân) -> đưa vào rawShareCell
+          //   (link bài viết hợp lệ sẽ tự đọc người đăng khi Check; dán nhầm link trang cá nhân ra Link lỗi).
+          if (!(memberCol >= 0 && allUrls[0].col === memberCol)) {
+            rawShareCell = allUrls[0].url;
+          }
+        } else if (!rawShareCell) {
+          // Không có URL nào trên dòng: lấy ô chữ cuối không phải thời gian/tên/hội viên (hoặc ô duy nhất nếu 1 cột)
+          if (cells.length === 1 && cells[0]) {
+            rawShareCell = cells[0];
+          } else if (cells.length >= 2) {
+            for (let j = cells.length - 1; j >= 0; j--) {
+              if (j === timeCol || j === nameCol || j === memberCol) continue;
+              if (cells[j] && cells[j] !== rawMemberCell) { rawShareCell = cells[j]; break; }
+            }
           }
         }
       }
@@ -558,6 +590,7 @@
         memberKey: memberNorm.ok ? memberNorm.key : '',
         memberKind: memberNorm.ok ? (memberNorm.key.startsWith('id:') ? 'id' : 'username') : '',
         memberCanonicalUrl: memberNorm.ok ? (memberNorm.url || '') : '',
+        hasMemberLink: memberNorm.ok,
         memberLinkOk: memberNorm.ok,
         memberLinkError: memberNorm.ok ? '' : (memberNorm.reason || 'Link hội viên không hợp lệ'),
         matchedMember,
@@ -663,6 +696,8 @@
       ? verifyData.authorName + (verifyData.authorUrl ? ' (' + verifyData.authorUrl.replace(/^https?:\/\/(www\.)?/i, '') + ')' : '')
       : (verifyData.authorUrl ? verifyData.authorUrl.replace(/^https?:\/\/(www\.)?/i, '') : 'không rõ');
 
+    const authorKeyList = Array.from(authorKeys);
+
     if (isDirectOriginalPost) {
       if (!authorMatches && sub.memberKey) {
         return {
@@ -670,6 +705,7 @@
           note: 'Đây là link bài gốc của ' + authorLabel + ', không phải bài share do hội viên này đăng',
           authorName: verifyData.authorName || '',
           authorUrl: verifyData.authorUrl || '',
+          authorKeys: authorKeyList,
           finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
         };
       }
@@ -678,36 +714,44 @@
         note: 'Link nộp là chính bài viết gốc, không phải bài chia sẻ lại',
         authorName: verifyData.authorName || '',
         authorUrl: verifyData.authorUrl || '',
+        authorKeys: authorKeyList,
+        finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
+      };
+    }
+
+    // Chế độ chỉ nộp link bài share (không dán kèm link trang cá nhân):
+    // tự nhận hội viên theo tác giả bài share đọc được từ Facebook khi tổng hợp với ô 1.
+    if (!sub.memberKey) {
+      if (!postMatches) {
+        return {
+          status: STATUS.WRONG_POST,
+          note: verifyData.hasEmbeddedShare
+            ? 'Bài của ' + authorLabel + ' có share bài nhưng là một bài viết khác'
+            : 'Bài của ' + authorLabel + ' không phải lượt chia sẻ của bài gốc',
+          authorName: verifyData.authorName || '',
+          authorUrl: verifyData.authorUrl || '',
+          authorKeys: authorKeyList,
+          finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
+        };
+      }
+      return {
+        status: STATUS.VALID,
+        note: 'Đúng bài share của bài gốc — tự nhận người đăng: ' + authorLabel,
+        authorName: verifyData.authorName || '',
+        authorUrl: verifyData.authorUrl || '',
+        authorKeys: authorKeyList,
         finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
       };
     }
 
     if (!authorMatches) {
-      // Nếu không có link hội viên hợp lệ trên dòng nộp thì vẫn phân biệt rõ
-      if (!sub.memberKey) {
-        if (!postMatches) {
-          return {
-            status: STATUS.WRONG_POST,
-            note: 'Dòng nộp thiếu link trang cá nhân hội viên và bài viết này không phải share bài gốc',
-            authorName: verifyData.authorName || '',
-            authorUrl: verifyData.authorUrl || '',
-            finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
-          };
-        }
-        return {
-          status: STATUS.WRONG_AUTHOR,
-          note: 'Dòng nộp không có link trang cá nhân hội viên hợp lệ (người đăng bài share: ' + authorLabel + ')',
-          authorName: verifyData.authorName || '',
-          authorUrl: verifyData.authorUrl || '',
-          finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
-        };
-      }
       const extra = !postMatches ? '; ngoài ra bài này cũng không phải share bài gốc' : '';
       return {
         status: STATUS.WRONG_AUTHOR,
         note: 'Người đăng bài share là ' + authorLabel + extra,
         authorName: verifyData.authorName || '',
         authorUrl: verifyData.authorUrl || '',
+        authorKeys: authorKeyList,
         finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
       };
     }
@@ -720,6 +764,7 @@
           : 'Bài viết này do hội viên đăng nhưng không phải lượt chia sẻ của bài gốc',
         authorName: verifyData.authorName || '',
         authorUrl: verifyData.authorUrl || '',
+        authorKeys: authorKeyList,
         finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
       };
     }
@@ -729,6 +774,7 @@
       note: 'Đúng hội viên đăng và đúng là bài share của bài gốc',
       authorName: verifyData.authorName || '',
       authorUrl: verifyData.authorUrl || '',
+      authorKeys: authorKeyList,
       finalUrl: verifyData.finalUrl || sub.shareParsed.openUrl,
     };
   }
@@ -809,6 +855,7 @@
       }
 
       if (statusCounts[ev.status] != null) statusCounts[ev.status]++;
+      const evAuthorKeys = Array.isArray(ev.authorKeys) ? ev.authorKeys : [];
       const entry = {
         sub,
         status: ev.status,
@@ -816,15 +863,59 @@
         note: ev.note || '',
         authorName: ev.authorName || '',
         authorUrl: ev.authorUrl || '',
+        authorKeys: evAuthorKeys,
         finalUrl: ev.finalUrl || sub.rawShareLink || '',
+        resolvedMember: null,
+        inMemberList: false,
       };
 
-      if (sub.inMemberList && sub.memberKey && seenKeys.has(sub.memberKey)) {
-        allLinks.push(entry);
-        if (!subsByMemberKey.has(sub.memberKey)) subsByMemberKey.set(sub.memberKey, []);
-        subsByMemberKey.get(sub.memberKey).push(entry);
+      if (sub.memberKey) {
+        // Dòng nộp có dán kèm link trang cá nhân hội viên: đối chiếu đúng hội viên đã khai
+        if (seenKeys.has(sub.memberKey)) {
+          entry.resolvedMember = seenKeys.get(sub.memberKey);
+          entry.inMemberList = true;
+          allLinks.push(entry);
+          if (!subsByMemberKey.has(sub.memberKey)) subsByMemberKey.set(sub.memberKey, []);
+          subsByMemberKey.get(sub.memberKey).push(entry);
+        } else {
+          entry.inMemberList = false;
+          outsiders.push(entry);
+        }
       } else {
-        outsiders.push(entry);
+        // Dòng nộp CHỈ có link bài share: tự đối chiếu người đăng (authorKeys) vào danh sách hội viên ô 1
+        let matched = null;
+        for (const ak of evAuthorKeys) {
+          if (seenKeys.has(ak)) { matched = seenKeys.get(ak); break; }
+        }
+        // Fallback nếu link không mở được nhưng bản thân URL bài share có sẵn username/id chủ bài trùng hội viên
+        if (!matched && ev.status === STATUS.UNAVAILABLE && sub.shareParsed && sub.shareParsed.ownerKey && seenKeys.has(sub.shareParsed.ownerKey)) {
+          matched = seenKeys.get(sub.shareParsed.ownerKey);
+        }
+
+        if (matched) {
+          entry.resolvedMember = matched;
+          entry.inMemberList = true;
+          allLinks.push(entry);
+          if (!subsByMemberKey.has(matched.key)) subsByMemberKey.set(matched.key, []);
+          subsByMemberKey.get(matched.key).push(entry);
+        } else if (
+          ev.status === STATUS.PENDING ||
+          ev.status === STATUS.UNCHECKED ||
+          ev.status === STATUS.UNAVAILABLE ||
+          ev.status === STATUS.INVALID_LINK
+        ) {
+          // Chưa mở bài hoặc link hỏng/riêng tư nên chưa xác định được người đăng -> giữ ở bảng chính, chưa đẩy sang Ngoài danh sách
+          entry.inMemberList = null;
+          allLinks.push(entry);
+        } else {
+          // Đã đọc được người đăng trên Facebook nhưng không có trong danh sách hội viên ô 1
+          entry.inMemberList = false;
+          if (entry.status === STATUS.VALID) {
+            const who = entry.authorName || entry.authorUrl || 'không rõ';
+            entry.note = 'Đúng bài share của bài gốc, nhưng người đăng (' + who + ') không có trong danh sách hội viên';
+          }
+          outsiders.push(entry);
+        }
       }
     }
 
@@ -935,7 +1026,9 @@
       lines.push(tsvRow([GROUP_LABEL.invalidMembers].concat(memCols(it.member), ['Link hội viên lỗi', '', it.reason + (it.note ? '; ' + it.note : '')])));
     }
     for (const it of g.outsiders) {
-      const blank = hasStt ? ['', '', it.sub.submittedName, it.sub.rawMemberLink] : ['', it.sub.submittedName, it.sub.rawMemberLink];
+      const outName = it.authorName || it.sub.submittedName || '';
+      const outLink = it.sub.memberCanonicalUrl || it.authorUrl || it.sub.rawMemberLink || '';
+      const blank = hasStt ? ['', '', outName, outLink] : ['', outName, outLink];
       lines.push(tsvRow([GROUP_LABEL.outsiders].concat(blank, [it.statusLabel, it.sub.rawShareLink, it.note])));
     }
 
@@ -946,14 +1039,17 @@
       lines.push(tsvRow(['Dòng nộp', 'Thời gian', 'Tên', 'Link hội viên', 'Link bài share', 'Trong DS', 'Trạng thái', 'Ghi chú']));
       for (const it of g.allLinks.concat(g.outsiders)) {
         const s = it.sub;
-        const name = (s.matchedMember && s.matchedMember.name) || s.submittedName || '';
+        const rm = it.resolvedMember || s.matchedMember;
+        const name = (rm && rm.name) || it.authorName || s.submittedName || '';
+        const mLink = (rm && rm.url) || s.memberCanonicalUrl || it.authorUrl || s.rawMemberLink || '';
+        const inListLabel = it.inMemberList === true ? 'Có' : (it.inMemberList === null ? 'Chưa xác định' : 'Ngoài danh sách');
         lines.push(tsvRow([
           s.line,
           s.timestamp,
           name,
-          s.memberCanonicalUrl || s.rawMemberLink,
+          mLink,
           s.rawShareLink,
-          s.inMemberList ? 'Có' : 'Ngoài danh sách',
+          inListLabel,
           it.statusLabel,
           it.note,
         ]));
