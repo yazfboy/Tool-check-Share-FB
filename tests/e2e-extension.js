@@ -608,6 +608,32 @@ async function runForBrowser(label, exe, baseUrl) {
       tAfter10.mockCount === 0,
       JSON.stringify({ x: done10 && done10.subX, y: done10 && done10.subY, tabs: done10 && done10.subTabs, statuses10, mockLeft: tAfter10.mockCount }));
 
+    // --- 3A-bis: Chỉ dán link bài share (không cần link trang cá nhân) -> tự nhận hội viên từ người đăng ---
+    const shareOnlySubs = [
+      mkRedir({ postId: 'so1', authorName: 'Nguyễn An', authorKeys: 'u:an.nguyen', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      mkShare({ postId: 'so2', authorName: 'Trần Bình', authorUrl: 'https://www.facebook.com/tran.binh', authorKeys: 'u:tran.binh,id:100050402503596', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      mkShare({ postId: 'so3', authorName: 'Lê Chi', authorKeys: 'u:le.chi', sharedIds: 'num:555444333222', embedded: '1' }),
+      mkShare({ postId: 'so4', authorName: 'Khách Lạ', authorKeys: 'u:khach.la', sharedIds: 'num:1744562633692789', embedded: '1' }),
+      'https://www.facebook.com/do.giang',
+    ].join('\n');
+    await web.ev(`
+      window.__DIEM_DANH_VERIFY_OPTIONS__ = { fastVerify: true };
+      document.getElementById('submissions').value = ${JSON.stringify(shareOnlySubs)};
+      document.getElementById('submissions').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('btn-verify').click();
+    `);
+    const doneShareOnly = await waitCond(async () => {
+      const u = await web.ev(READ_STATE);
+      return !u.verifyProgressOpen && u.verifyNoteOpen && /Đã kiểm xong 5 dòng nộp/i.test(u.verifyNoteText) ? u : null;
+    }, 20000);
+    await sleep(200);
+    const tAfterShareOnly = await inspectIncognitoTargets(b3.cdp, defaultCtxId);
+    check('Chỉ dán link bài share (không cần link trang cá nhân): tự khớp hội viên theo người đăng, X/Y = 2/7, ngoài DS = 1',
+      doneShareOnly && doneShareOnly.subX === '2' && doneShareOnly.subY === '7' &&
+      doneShareOnly.subTabs.outsiders === '1' && doneShareOnly.subTabs.failedMembers === '1' &&
+      doneShareOnly.subTabs.notSubmitted === '4' && tAfterShareOnly.mockCount === 0,
+      JSON.stringify({ x: doneShareOnly && doneShareOnly.subX, y: doneShareOnly && doneShareOnly.subY, tabs: doneShareOnly && doneShareOnly.subTabs }));
+
     // --- 3B. AC4: Chạy 30 link liên tục không bị treo, không để lại tab/cửa sổ nào ---
     const mem30 = ['STT\tHọ tên\tLink Facebook'];
     const sub30 = ['Thời gian\tTên\tLink cá nhân\tLink share'];

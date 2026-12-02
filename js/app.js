@@ -371,8 +371,8 @@
       setStatus(el.submissionsStatus, ['Chưa có danh sách link nộp.']);
       return;
     }
-    const inCount = sub.rows.filter((r) => r.inMemberList).length;
-    const outCount = sub.rows.length - inCount;
+    const autoCount = sub.rows.filter((r) => !r.hasMemberLink && r.shareParsed && r.shareParsed.ok).length;
+    const explicitOutCount = sub.rows.filter((r) => r.hasMemberLink && !r.inMemberList).length;
     const badShare = sub.rows.filter((r) => !r.shareParsed || !r.shareParsed.ok).length;
     const colBits = [];
     if (sub.columns.time >= 0) colBits.push('thời gian cột ' + (sub.columns.time + 1));
@@ -382,7 +382,8 @@
     setStatus(el.submissionsStatus, [
       'Đọc được ' + fmt(sub.rows.length) + ' dòng link nộp' + (sub.header ? ' (đã bỏ dòng tiêu đề)' : '') + '.',
       colBits.length ? 'Nhận ' + colBits.join(', ') + '.' : '',
-      outCount ? h('span', { class: 'warn' }, fmt(outCount) + ' dòng ngoài danh sách hội viên.') : null,
+      autoCount ? fmt(autoCount) + ' dòng chỉ dán link bài share (tự nhận hội viên theo người đăng khi Check).' : '',
+      explicitOutCount ? h('span', { class: 'warn' }, fmt(explicitOutCount) + ' dòng ngoài danh sách hội viên.') : null,
       badShare ? h('span', { class: 'warn' }, fmt(badShare) + ' dòng có link bài share lỗi.') : null,
       state.pasteNote.submissions,
     ]);
@@ -571,18 +572,29 @@
     return h('span', { class: 'raw' }, sub.rawShareLink);
   }
 
-  function subMemberLinkCell(sub) {
-    if (sub.matchedMember) return extLink(sub.matchedMember.url, null, sub.matchedMember.link);
-    if (sub.memberCanonicalUrl) return extLink(sub.memberCanonicalUrl, null, sub.rawMemberLink);
-    return sub.rawMemberLink ? h('span', { class: 'raw' }, sub.rawMemberLink) : h('span', { class: 'muted' }, '(trống)');
+  function subMemberNameCell(it) {
+    const rm = it.resolvedMember || it.sub.matchedMember;
+    if (rm && rm.name) return rm.name;
+    if (it.authorName) return it.authorName;
+    if (it.sub.submittedName) return it.sub.submittedName;
+    return h('span', { class: 'muted' }, it.status === 'pending' && !it.sub.hasMemberLink ? '(tự nhận khi Check)' : '(không rõ tên)');
+  }
+
+  function subMemberLinkCell(it) {
+    const rm = it.resolvedMember || it.sub.matchedMember;
+    if (rm) return extLink(rm.url, null, rm.link);
+    if (it.sub.memberCanonicalUrl) return extLink(it.sub.memberCanonicalUrl, null, it.sub.rawMemberLink);
+    if (it.authorUrl) return extLink(it.authorUrl);
+    if (it.sub.rawMemberLink) return h('span', { class: 'raw' }, it.sub.rawMemberLink);
+    return h('span', { class: 'muted' }, it.status === 'pending' ? '(tự đọc từ bài share)' : '(không rõ)');
   }
 
   const SUB_COLUMNS = {
     allLinks: () => [
       { head: 'Dòng nộp', cls: 'num', cell: (it) => subLineBtn(it.sub.line) },
       { head: 'Thời gian', cls: 'num', optional: true, cell: (it) => it.sub.timestamp },
-      { head: 'Hội viên', cls: 'name', cell: (it) => (it.sub.matchedMember && it.sub.matchedMember.name) || it.sub.submittedName || h('span', { class: 'muted' }, '(không rõ tên)') },
-      { head: 'Link hội viên', cls: 'link', cell: (it) => subMemberLinkCell(it.sub) },
+      { head: 'Hội viên', cls: 'name', cell: (it) => subMemberNameCell(it) },
+      { head: 'Link hội viên', cls: 'link', cell: (it) => subMemberLinkCell(it) },
       { head: 'Link bài share', cls: 'link', cell: (it) => subLinkCell(it.sub) },
       { head: 'Trạng thái', cell: (it) => statusBadge(it.status, it.statusLabel) },
       { head: 'Ghi chú', cls: 'note', cell: (it) => it.note },
@@ -607,8 +619,8 @@
     outsiders: () => [
       { head: 'Dòng nộp', cls: 'num', cell: (it) => subLineBtn(it.sub.line) },
       { head: 'Thời gian', cls: 'num', optional: true, cell: (it) => it.sub.timestamp },
-      { head: 'Tên nộp', cls: 'name', cell: (it) => it.sub.submittedName || h('span', { class: 'muted' }, '(không có tên)') },
-      { head: 'Link nộp', cls: 'link', cell: (it) => subMemberLinkCell(it.sub) },
+      { head: 'Người đăng / Tên nộp', cls: 'name', cell: (it) => subMemberNameCell(it) },
+      { head: 'Link trang cá nhân', cls: 'link', cell: (it) => subMemberLinkCell(it) },
       { head: 'Link bài share', cls: 'link', cell: (it) => subLinkCell(it.sub) },
       { head: 'Trạng thái', cell: (it) => statusBadge(it.status, it.statusLabel) },
       { head: 'Ghi chú', cls: 'note', cell: (it) => it.note },

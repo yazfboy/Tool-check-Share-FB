@@ -205,3 +205,85 @@ test('toSubmitTSV: xuất đủ cột, không bị lỗi formula injection Excel
   assert.match(tsvMiss, /Chưa Nộp/);
   assert.match(tsvMiss, /Chưa nộp link/);
 });
+
+test('Chế độ chỉ dán link bài share (không cần cột link trang cá nhân): tự khớp hội viên theo người đăng', () => {
+  const members = C.parseMembers([
+    'Lê Vanh\thttps://www.facebook.com/le.vanh.584361',
+    'Trần Bình\thttps://www.facebook.com/profile.php?id=100050402503596',
+    'Chưa Nộp\thttps://www.facebook.com/chua.nop',
+  ].join('\n'));
+
+  // 1. Chỉ dán mỗi dòng đúng 1 link bài share (có cả 1 dòng lỡ dán nhầm link trang cá nhân)
+  const shareOnly = [
+    'https://www.facebook.com/share/p/1ValidVanh/',
+    'https://www.facebook.com/le.vanh.584361/posts/pfbid02ValidVanh2',
+    'https://www.facebook.com/share/p/1WrongPostBinh/',
+    'https://www.facebook.com/share/p/1ValidOutsider/',
+    'https://www.facebook.com/share/p/1DeletedPost/',
+    'https://www.facebook.com/le.vanh.584361', // dán nhầm link profile -> Link lỗi
+  ].join('\n');
+
+  const parsed = S.parseSubmissions(shareOnly, members);
+  assert.equal(parsed.rows.length, 6);
+  for (const r of parsed.rows) {
+    assert.equal(r.hasMemberLink, false, 'Không có link trang cá nhân riêng ở dòng ' + r.line);
+  }
+  assert.equal(parsed.rows[0].shareParsed.ok, true);
+  assert.equal(parsed.rows[5].shareParsed.ok, false); // dán nhầm link profile -> Link lỗi
+
+  // Trước khi bấm Check: chưa bị đẩy nhầm sang Ngoài danh sách hội viên
+  const beforeCheck = S.summarizeSubmissions(members, parsed, {});
+  assert.equal(beforeCheck.groups.outsiders.length, 0);
+  assert.equal(beforeCheck.groups.allLinks.length, 6);
+
+  const origInfo = { postIds: ['num:1744562633692789'], authorKeys: ['u:mtp.fan'] };
+  const ext = {
+    'sub-1': { status: 'ok', authorKeys: ['u:le.vanh.584361'], authorName: 'Lê Vanh', authorUrl: 'https://www.facebook.com/le.vanh.584361', ownPostIds: ['num:111'], sharedPostIds: ['num:1744562633692789'], hasEmbeddedShare: true },
+    'sub-2': { status: 'ok', authorKeys: ['u:le.vanh.584361'], authorName: 'Lê Vanh', authorUrl: 'https://www.facebook.com/le.vanh.584361', ownPostIds: ['pfbid:pfbid02ValidVanh2'], sharedPostIds: ['num:1744562633692789'], hasEmbeddedShare: true },
+    'sub-3': { status: 'ok', authorKeys: ['u:tran.binh', 'id:100050402503596'], authorName: 'Trần Bình', authorUrl: 'https://www.facebook.com/tran.binh', ownPostIds: ['num:222'], sharedPostIds: ['num:999999999'], hasEmbeddedShare: true },
+    'sub-4': { status: 'ok', authorKeys: ['u:nguoi.ngoai'], authorName: 'Khách Ngoài', authorUrl: 'https://www.facebook.com/nguoi.ngoai', ownPostIds: ['num:333'], sharedPostIds: ['num:1744562633692789'], hasEmbeddedShare: true },
+    'sub-5': { status: 'unavailable', note: 'Bài đã xoá hoặc riêng tư' },
+  };
+  const resultsMap = {};
+  for (const r of parsed.rows) {
+    resultsMap[r.id] = S.evaluateVerification(r, origInfo, ext[r.id]);
+  }
+
+  assert.equal(resultsMap['sub-1'].status, S.STATUS.VALID);
+  assert.equal(resultsMap['sub-2'].status, S.STATUS.VALID);
+  assert.equal(resultsMap['sub-3'].status, S.STATUS.WRONG_POST);
+  assert.equal(resultsMap['sub-4'].status, S.STATUS.VALID);
+  assert.equal(resultsMap['sub-5'].status, S.STATUS.UNAVAILABLE);
+  assert.equal(resultsMap['sub-6'].status, S.STATUS.INVALID_LINK);
+
+  const summary = S.summarizeSubmissions(members, parsed, resultsMap);
+  assert.equal(summary.X, 1); // Lê Vanh nộp 2 link hợp lệ -> tính 1 lần
+  assert.equal(summary.Y, 3);
+  assert.equal(summary.groups.validMembers.length, 1);
+  assert.equal(summary.groups.validMembers[0].member.key, 'u:le.vanh.584361');
+  assert.equal(summary.groups.failedMembers.length, 1);
+  assert.equal(summary.groups.failedMembers[0].member.key, 'id:100050402503596');
+  assert.equal(summary.groups.notSubmitted.length, 1);
+  assert.equal(summary.groups.notSubmitted[0].member.key, 'u:chua.nop');
+  assert.equal(summary.groups.outsiders.length, 1);
+  assert.equal(summary.groups.outsiders[0].authorName, 'Khách Ngoài');
+
+  const tsv = S.toSubmitTSV(summary, 'all');
+  assert.match(tsv, /Lê Vanh/);
+  assert.match(tsv, /Khách Ngoài/);
+
+  // 2. Bảng Google Sheet chỉ gồm Thời gian + Tên + Link bài share (không có cột link trang cá nhân)
+  const sheetNoProf = [
+    'Thời gian\tHọ và tên\tLink bài share',
+    '02/12/2026 14:00\tLê Vanh\thttps://www.facebook.com/share/p/1ValidVanh/',
+    '02/12/2026 14:05\tTrần Bình\thttps://www.facebook.com/tran.binh',
+  ].join('\n');
+  const p2 = S.parseSubmissions(sheetNoProf, members);
+  assert.equal(p2.columns.member, -1);
+  assert.equal(p2.columns.share, 2);
+  assert.equal(p2.rows[0].hasMemberLink, false);
+  assert.equal(p2.rows[0].shareParsed.ok, true);
+  assert.equal(p2.rows[1].hasMemberLink, false);
+  assert.equal(p2.rows[1].shareParsed.ok, false);
+});
+
